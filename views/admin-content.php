@@ -46,11 +46,11 @@
             <label class="field">Zakres prac<textarea name="scope"><?= h(implode("\n", $entry['scope'] ?? [])) ?></textarea><small>Jedna pozycja w każdym wierszu.</small></label>
             <label class="field">FAQ<textarea name="faq"><?= h(implode("\n", $faq)) ?></textarea><small>Jeden wiersz na pytanie. Oddziel pytanie od odpowiedzi znakiem |.</small></label>
         <?php endif ?>
-        <?php if ($kind === 'realizacje'): ?><label class="field">Kategoria<select name="category" required>
+        <?php if ($kind === 'realizacje'): ?><label class="field"><span id="project-category-label">Kategoria</span><select name="category" aria-labelledby="project-category-label" required>
             <option value="">Wybierz usługę</option><?php foreach ($all['uslugi'] as $key => $service): ?><option value="<?= h($key) ?>"<?= ($entry['category'] ?? '') === $key ? ' selected' : '' ?>><?= h($service['title']) ?></option><?php endforeach ?>
         </select></label><?php endif ?>
         <?php if ($kind !== 'strony'): ?>
-        <label class="field">Zdjęcie<select name="image"><option value="">Domyślne lub bez zdjęcia</option><?php foreach (mediaList() as $photo): ?>
+        <label class="field"><span id="content-image-label">Zdjęcie</span><select name="image" aria-labelledby="content-image-label"><option value="">Domyślne lub bez zdjęcia</option><?php foreach (mediaList() as $photo): ?>
             <option value="<?= h($photo['id']) ?>"<?= ($entry['image'] ?? '') === $photo['id'] ? ' selected' : '' ?>><?= h($photo['description'] ?: $photo['original_name']) ?></option>
         <?php endforeach ?></select></label>
         <label class="field">Opis alternatywny zdjęcia<input name="alt" value="<?= h($entry['alt'] ?? '') ?>" maxlength="255"></label>
@@ -88,7 +88,7 @@
         if ($key === 'smtp_host'): ?></div><h2 class="admin-subhead">Powiadomienia SMTP</h2><p class="hint">Hasło ustaw jako SMTP_PASSWORD w konfiguracji serwera. Puste pola używają ustawień z .env.</p><div class="field-grid"><?php endif ?>
         <label class="field"><?= h($label) ?>
         <?php if ($key === 'smtp_mode'): ?>
-            <select name="smtp_mode"><?php foreach (['' => 'Z konfiguracji serwera', 'tls' => 'STARTTLS', 'smtps' => 'SMTPS'] as $value => $name): ?><option value="<?= h($value) ?>"<?= ($company[$key] ?? '') === $value ? ' selected' : '' ?>><?= h($name) ?></option><?php endforeach ?></select>
+            <select name="smtp_mode" aria-label="Szyfrowanie SMTP"><?php foreach (['' => 'Z konfiguracji serwera', 'tls' => 'STARTTLS', 'smtps' => 'SMTPS'] as $value => $name): ?><option value="<?= h($value) ?>"<?= ($company[$key] ?? '') === $value ? ' selected' : '' ?>><?= h($name) ?></option><?php endforeach ?></select>
         <?php else: ?>
             <input name="<?= h($key) ?>" maxlength="254" value="<?= h($company[$key] ?? '') ?>">
         <?php endif ?>

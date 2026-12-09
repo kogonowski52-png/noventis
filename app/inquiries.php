@@ -44,7 +44,7 @@ function checkUpload(array $file, bool $public): array
             throw new DomainException('Zdjęcie jest uszkodzone lub przekracza 20 megapikseli.');
         }
     }
-    return ['id' => bin2hex(random_bytes(16)), 'name' => mb_strcut($name, 235), 'mime' => $mime,
+    return ['id' => bin2hex(random_bytes(16)), 'name' => mb_strcut($name, 0, 235), 'mime' => $mime,
         'size' => (int) $file['size'], 'tmp' => $file['tmp_name']];
 }
 

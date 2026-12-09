@@ -420,9 +420,10 @@ button {
 }
 .section-copy p {
   color: var(--muted);
-  font-size: clamp(11.5px, 0.82vw, 13px);
+  font-size: clamp(11.5px, 0.82vw, 12.5px);
+  letter-spacing: -0.01em;
   line-height: 1.42;
-  margin: 10px 0 15px;
+  margin: 10px 0 12px;
 }
 .line-link {
   display: inline-flex;
@@ -1355,4 +1356,12 @@ dialog > a {
   align-items: center;
   gap: 8px;
   width: fit-content;
+}
+.detail-photos {
+  display: grid;
+  gap: 12px;
+}
+.detail-photos:has(.detail-supplement) .detail-image {
+  aspect-ratio: 2 / 1;
+  max-height: 255px;
 }

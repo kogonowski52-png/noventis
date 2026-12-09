@@ -25,7 +25,7 @@ function inquiryForm(string $path, ?string $selected = null): void
         <?php foreach (inquiryFields() as $name => [$label, $type, $limit, $required, $autocomplete]): ?>
             <label class="field"><?= h($label) ?><?= $required ? ' *' : '' ?><input name="<?= h($name) ?>" type="<?= h($type) ?>" value="<?= h($old[$name] ?? '') ?>" maxlength="<?= h($limit) ?>" autocomplete="<?= h($autocomplete) ?>"<?= $required ? ' required' : '' ?>></label>
         <?php endforeach ?>
-        <label class="field">Rodzaj współpracy *<select name="cooperation" required>
+        <label class="field"><span id="cooperation-label">Rodzaj współpracy *</span><select name="cooperation" aria-labelledby="cooperation-label" required>
             <?php foreach (['undecided' => 'Do ustalenia', 'one' => 'Jednorazowa', 'ongoing' => 'Stała'] as $value => $label): ?>
                 <option value="<?= h($value) ?>"<?= ($old['cooperation'] ?? 'undecided') === $value ? ' selected' : '' ?>><?= h($label) ?></option>
             <?php endforeach ?>

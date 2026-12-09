@@ -61,7 +61,7 @@ if ($view === 'dashboard'):
     </section>
     <section class="admin-panel"><h2>Obsługa zapytania</h2>
         <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-            <label class="field">Status<select name="status">
+            <label class="field"><span id="lead-status-label">Status</span><select name="status" aria-labelledby="lead-status-label">
                 <?php foreach (LEAD_STATES as $key => $label): ?><option value="<?= h($key) ?>"<?= $lead['status'] === $key ? ' selected' : '' ?>><?= h($label) ?></option><?php endforeach ?>
             </select></label>
             <label class="field">Notatka z kontaktu<textarea name="note" maxlength="4000"></textarea></label>

@@ -10,7 +10,24 @@
         <?php endif ?>
         <?php if ($hasForm): ?><a href="#formularz" class="button button-dark">Zapytaj o wycenę <?= icon('arrow', 17) ?></a><?php endif ?>
     </div>
-    <?php if (!empty($item['image'])): ?><img class="detail-image" src="<?= h(imageUrl($item['image'])) ?>" alt="<?= h(imageAlt($item)) ?>" width="504" height="333" loading="lazy" decoding="async"><?php endif ?>
+    <?php if (!empty($item['image'])): ?>
+        <div class="detail-photos">
+            <img class="detail-image" src="<?= h(imageUrl($item['image'])) ?>" alt="<?= h(imageAlt($item)) ?>" width="504" height="333" loading="lazy" decoding="async">
+            <?php
+            $supplement = $group === 'uslugi' ? (defaults()['uslugi'][$slug]['image'] ?? '') : '';
+            $descriptions = [
+                'clean' => 'Mycie przeszkleń w obiekcie komercyjnym, zdjęcie poglądowe',
+                'fence' => 'Stalowa brama przesuwna przy wjeździe, zdjęcie poglądowe',
+                'camera' => 'Kamera do monitoringu wjazdu, zdjęcie poglądowe',
+                'green' => 'Ścieżka w pielęgnowanym ogrodzie komercyjnym, zdjęcie poglądowe',
+                'tech' => 'Prace serwisowe w pomieszczeniu technicznym, zdjęcie poglądowe',
+            ];
+            ?>
+            <?php if (isset($descriptions[$supplement])): ?>
+                <img class="detail-image detail-supplement" src="/assets/detail-<?= h($supplement) ?>.webp" alt="<?= h($descriptions[$supplement]) ?>" width="504" height="504" loading="lazy" decoding="async">
+            <?php endif ?>
+        </div>
+    <?php endif ?>
 </section>
 <?php if (!empty($item['faq'])): ?>
 <section class="detail-faq"><div class="page-section wrap">
