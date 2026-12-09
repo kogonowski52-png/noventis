@@ -4,6 +4,8 @@ Polskojęzyczny serwis usługowy, formularz wyceny i panel administracyjny. Stro
 
 ## Wdrożenie na hostingu
 
+Rozszerzoną [instrukcję instalatora i checklistę uruchomienia indeksowania](docs/WDROZENIE.md) znajdziesz w dokumentacji wdrożeniowej. Domyślne `APP_INDEXING=disabled` blokuje indeksowanie do czasu zakończenia checklisty.
+
 1. Wybierz PHP 8.3 lub nowsze oraz MySQL 8 lub MariaDB 10.11 lub nowszą. Potrzebne rozszerzenia PHP to `pdo_mysql`, `fileinfo`, `mbstring`, `openssl` i `gd` z obsługą JPG, PNG i WebP. Włącz HTTPS dla domeny.
 2. Ustaw katalog `public/` jako jedyny katalog publiczny domeny. Na Apache włącz `mod_rewrite` i obsługę reguł z `public/.htaccess`. Jeśli hosting wymusza nazwę `public_html`, poproś operatora o przypisanie domeny do `public/` lub odtwórz strukturę tak, by wyłącznie jej zawartość znajdowała się w katalogu domeny. Sprawdź reguły przekierowań u operatora, jeśli serwer ignoruje `.htaccess`.
 3. Uruchom w katalogu projektu `composer install --no-dev --optimize-autoloader`. Na hostingu bez dostępu do Composer zbuduj katalog `vendor/` na maszynie z odpowiednią wersją PHP i dołącz go do przesyłanych plików.
