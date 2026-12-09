@@ -1,0 +1,233 @@
+.admin-body {
+  min-height: 100vh;
+  background: #ecf0f0;
+}
+.admin-header {
+  background: #121c23;
+  color: white;
+}
+.admin-header > .wrap {
+  min-height: 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.admin-header a:hover {
+  color: var(--lime);
+}
+.admin-layout {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 30px;
+  padding: 31px 0 60px;
+}
+.admin-nav {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.admin-nav > a,
+.entry-list > a {
+  display: block;
+  padding: 9px 12px;
+  border-radius: 5px;
+  font-weight: 800;
+}
+.admin-nav a:hover,
+.entry-list a:hover {
+  background: #deebc9;
+}
+.admin-nav a[aria-current],
+.entry-list a[aria-current] {
+  background: #d5e9b0;
+}
+.admin-nav form {
+  margin-top: 12px;
+}
+.admin-main {
+  min-width: 0;
+}
+.admin-main h1,
+.admin-login h1 {
+  font-size: clamp(28px, 4vw, 47px);
+  margin-bottom: 20px;
+}
+.admin-main h2 {
+  font-size: 23px;
+  margin-bottom: 12px;
+}
+.admin-main h3 {
+  margin: 11px 0;
+}
+.admin-main a:not(.button):not([aria-current]):hover {
+  text-decoration: underline;
+}
+.admin-login {
+  margin: 45px auto;
+  width: min(490px, calc(100% - 34px));
+  background: white;
+  border: 1px solid #d5dddd;
+  border-radius: 10px;
+  padding: clamp(18px, 4vw, 32px);
+}
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 25px;
+}
+.admin-stats > div,
+.admin-panel {
+  padding: 18px;
+  background: white;
+  border: 1px solid #d5dddd;
+  border-radius: 8px;
+  min-width: 0;
+}
+.admin-stats strong {
+  display: block;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.admin-stats small {
+  font-weight: 750;
+}
+.admin-panel p,
+.admin-main > .hint {
+  margin-bottom: 12px;
+}
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 0;
+}
+.admin-inline {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.admin-inline select {
+  width: auto;
+}
+.table-wrap {
+  overflow: auto;
+  background: white;
+  border: 1px solid #d5dddd;
+  border-radius: 8px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+th,
+td {
+  padding: 11px 14px;
+  min-width: 60px;
+  border-bottom: 1px solid #d5dddd;
+}
+th {
+  background: #dce7e7;
+}
+td small {
+  display: block;
+  color: var(--muted);
+}
+td a,
+.attachment-list a,
+.pagination a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 800;
+}
+.status {
+  background: #e3efda;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  display: inline-block;
+}
+.admin-columns,
+.editor-grid {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: 1fr 1fr;
+}
+.editor-grid {
+  grid-template-columns: minmax(160px, 0.55fr) 1.4fr;
+  align-items: start;
+}
+.lead-data {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.65fr) 1fr;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.lead-data dt {
+  font-weight: 800;
+}
+.lead-data dd {
+  margin: 0;
+}
+.attachment-list {
+  padding-left: 22px;
+}
+.admin-subhead {
+  margin-top: 25px;
+}
+.admin-note {
+  padding: 9px 0;
+  border-top: 1px solid #d5dddd;
+  overflow-wrap: anywhere;
+}
+.admin-note small {
+  color: var(--muted);
+}
+.admin-media {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.admin-media img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  margin-bottom: 10px;
+}
+@media (max-width: 850px) {
+  .admin-layout {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+  .admin-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .admin-nav form {
+    margin: 0;
+  }
+  .admin-columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 575px) {
+  .admin-stats,
+  .admin-media {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editor-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-panel {
+    padding: 13px;
+  }
+  .admin-inline {
+    flex-wrap: wrap;
+  }
+}
