@@ -9,7 +9,7 @@ Polskojęzyczny serwis usługowy, formularz wyceny i panel administracyjny. Stro
 3. Uruchom w katalogu projektu `composer install --no-dev --optimize-autoloader`. Na hostingu bez dostępu do Composer zbuduj katalog `vendor/` na maszynie z odpowiednią wersją PHP i dołącz go do przesyłanych plików.
 4. Utwórz bazę z kodowaniem `utf8mb4` i użytkownika ograniczonego do tej bazy. Skopiuj `.env.example` do `.env` poza katalogiem publicznym. Ustaw `APP_URL` na docelowy adres HTTPS, `APP_ENV=production`, dane bazy oraz losowy sekret `APP_KEY` o długości co najmniej 32 znaków, np. z `openssl rand -hex 32`. PHP przyjmuje również zmienne przekazane przez hosting, które mają pierwszeństwo przed plikiem. Ogranicz dostęp do `.env` i nadaj użytkownikowi PHP prawo zapisu w `storage/`.
 5. Ustaw limity PHP co najmniej `upload_max_filesize=8M`, `post_max_size=35M`, `max_file_uploads=12` oraz zalecane `memory_limit=192M`. Dopasuj limit żądania w serwerze HTTP. Jeśli hosting używa PHP-FPM i zezwala na `.user.ini`, limity przesyłania są już zapisane w `public/.user.ini`.
-6. Wykonaj `php bin/migrate.php`. W panelu bazy można zamiast tego zaimportować `migrations/001_initial.sql`. Utwórz konto administratora poleceniem `php bin/admin-user.php adres@example.pl`, podając hasło na standardowe wejście. To samo polecenie zmienia hasło istniejącego konta.
+6. Wykonaj `php bin/migrate.php`. Na świeżej bazie można zamiast tego zaimportować pliki z `migrations/` w kolejności numerów. Utwórz konto administratora poleceniem `php bin/admin-user.php adres@example.pl`, podając hasło na standardowe wejście. To samo polecenie zmienia hasło istniejącego konta.
 
 W Bash możesz utworzyć konto bez wpisywania hasła do historii poleceń.
 
@@ -58,3 +58,33 @@ NODE_PATH=/tmp/noventis-test/node_modules node tests/browser.cjs
 ```
 
 Opcjonalnie podaj `TEST_URL`, `TEST_CHROMIUM` i `TEST_SCREENSHOTS`. Parametr `--visual` uruchamia widoki bez zmian w bazie, a `--functional` sprawdza obieg zgłoszeń i panel. Domyślnie zrzuty trafiają do `/tmp/noventis-qa/`.
+
+
+## CMS i moduł SEO
+
+Przy aktualizacji istniejącej instalacji wykonaj kopię bazy i uruchom `php bin/migrate.php`. Migracja `002_cms.sql` zachowuje dotychczasowe adresy i treści opublikowane przed aktualizacją. Serwis renderuje strony w PHP i wystawia ich pełną treść oraz metadane także przy wyłączonym JavaScript.
+
+W panelu **Treści i SEO** wybierz dział i wpis. Wpisz tytuł, wprowadzenie i treść. Edytor obsługuje akapity, nagłówki rozpoczynające się od `##` lub `###`, listy z wierszami zaczynającymi się od `- ` oraz linki w postaci `[etykieta](/adres)`. Dane SEO zapisują się razem z wersją treści. Pozostaw puste pola tytułu SEO, opisu i canonical, aby CMS uzupełnił je na podstawie wpisu oraz adresu strony. Osobne pola udostępniania zasilają Open Graph i karty X. Podgląd w panelu pokazuje przybliżony wygląd wyniku wyszukiwania. Google może wyświetlić własny tytuł lub fragment.
+
+- **Zapisz szkic** pozwala pracować nad nową stroną albo kolejną wersją istniejącej. W panelu można wyświetlić zapisany szkic. Wersja publiczna pozostaje dostępna do kolejnej publikacji.
+- **Zapisz i opublikuj** udostępnia bieżącą wersję pod adresem wpisu. `/sitemap.xml` od razu uwzględnia zmianę i datę modyfikacji.
+- **Noindex** zachowuje dostęp do strony z kodem 200, dodaje dyrektywę noindex i wyklucza adres z mapy. Adres z canonical wskazującym inną stronę także wypada z mapy. Żeby robot mógł odczytać noindex, pozostaw stronę osiągalną w `robots.txt`.
+- **Ukryj** zwraca 404, a **Wycofaj** zwraca 410. Obie operacje usuwają adres z list publicznych i mapy. Dane wpisu pozostają do wglądu w panelu. Strony systemowe, w tym kontakt i polityka prywatności, pozostają osiągalne i mogą mieć ustawiony noindex.
+- W dziale **Raport SEO** dodasz przekierowanie 301 ze starej ścieżki na opublikowaną podstronę. Podczas zmiany adresu opublikuj nową treść, wycofaj stary wpis i dodaj przekierowanie ze starego adresu. CMS aktualizuje istniejące reguły prowadzące do nowego źródła, aby ominąć łańcuch 301. Raport wykrywa cele nieosiągalne, powielone metadane, błędne canonical oraz linki wewnętrzne do niedostępnych stron i do adresów przekierowanych. Licznik zewnętrznych linków wskazuje adresy do osobnego sprawdzenia.
+- Na stronie lokalnej możesz wybrać usługę, aby CMS dodał powiązanie w obu kierunkach. Uzupełniaj ofertę lokalną o faktyczny zakres prac i informacje przydatne dla danego obiektu lub obszaru.
+
+### Uruchomienie indeksowania w Google Search Console
+
+1. Wdróż serwis na docelowej domenie HTTPS. W `.env` ustaw `APP_URL` z docelowym protokołem i nazwą hosta, np. `https://www.twoja-domena.pl`. Sprawdź z publicznego połączenia, czy strona główna oraz najważniejsze usługi zwracają 200 i wskazują właściwe adresy canonical.
+2. Dodaj usługę domenową w Search Console i zweryfikuj ją rekordem DNS TXT podanym przez Google. Jeśli używasz usługi **Prefiks adresu URL**, wpisz dokładny adres z `APP_URL`. Token z metatagu HTML możesz zapisać w panelu **Ustawienia** albo w `GOOGLE_SITE_VERIFICATION`. Zmienna środowiskowa ma pierwszeństwo.
+3. Otwórz publiczne `/robots.txt` i `/sitemap.xml`. W mapie powinny znajdować się docelowe adresy HTTPS stron 200, które dopuszczają indeksowanie i wskazują siebie jako canonical. W Search Console przejdź do **Mapy witryn** i prześlij `sitemap.xml`.
+4. W **Sprawdzaniu adresu URL** skontroluj stronę główną i najważniejsze usługi. Jeśli test adresu na żywo przejdzie pomyślnie, zażądaj zindeksowania wybranych adresów. Pozostałe strony Google może odkryć z mapy i linków wewnętrznych.
+5. Monitoruj raport **Indeksowanie stron** i sprawdzaj przyczyny wykluczeń. Po zmianie adresu skontroluj w panelu przekierowanie 301 i usuń odnośniki do starego adresu z publikowanych treści. Zwykłe strony usługowe korzystają z mapy i Search Console. Google Indexing API jest przeznaczone dla innych typów treści.
+
+### Pomiar w GA4
+
+Identyfikator strumienia GA4 można także wpisać w panelu **Ustawienia**. Strona uruchamia skrypt analityczny po zgodzie. W GA4 oznacz `generate_lead` jako kluczowe zdarzenie. Dla telefonu i poczty możesz utworzyć osobne kluczowe zdarzenia na podstawie `contact_click` z parametrem `method=phone` lub `method=email`. Sprawdź ich odbiór w DebugView po wdrożeniu. Formularz wysyła zdarzenie po poprawnym zapisie, bez przekazywania treści zgłoszenia.
+
+### Test CMS
+
+Po przygotowaniu odrębnej bazy i konta uruchom `NODE_PATH=/tmp/noventis-test/node_modules node tests/cms-seo.cjs`. Flaga `--crawl` ogranicza test do odczytu tras i metadanych z wyłączonym JavaScript. Pełny test wykonuje publikacje oraz zapisy w panelu i bazie. Ustaw `APP_URL` i `TEST_URL` na ten sam adres testowy.
