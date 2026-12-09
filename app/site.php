@@ -17,7 +17,10 @@ function site(string $path, ?array $previewItem = null): void
 {
     if ($path === '/robots.txt') {
         header('Content-Type: text/plain; charset=utf-8');
-        echo "User-agent: *\nDisallow: /admin\nDisallow: /zapytanie\nSitemap: " . appUrl('/sitemap.xml') . "\n";
+        header('Cache-Control: no-cache');
+        echo indexingEnabled()
+            ? "User-agent: *\nDisallow: /admin\nDisallow: /zapytanie\nSitemap: " . appUrl('/sitemap.xml') . "\n"
+            : "User-agent: *\nDisallow: /\n";
         return;
     }
     if ($path === '/sitemap.xml') {
@@ -54,9 +57,10 @@ function site(string $path, ?array $previewItem = null): void
     }
     $title = $item['title'];
     $meta = metadata($path, $item);
-    if ($preview || $mode === 'missing' || !$meta['index']) {
+    $preventCrawling = $preview || !indexingEnabled();
+    if ($preventCrawling || $mode === 'missing' || !$meta['index']) {
         $meta['index'] = false;
-        header('X-Robots-Tag: noindex' . ($preview ? ', nofollow' : ''));
+        header('X-Robots-Tag: noindex' . ($preventCrawling ? ', nofollow' : ''));
     }
     $schema = structuredData($path, $group, $mode, $item, $breadcrumb);
     $related = $mode === 'detail' ? relatedPages($group, $slug, $item, $items) : [];

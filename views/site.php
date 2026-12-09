@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($meta['title']) ?></title>
     <meta name="description" content="<?= h($meta['description']) ?>">
-    <meta name="robots" content="<?= $meta['index'] ? 'index,follow' : ($preview ? 'noindex,nofollow' : 'noindex,follow') ?>">
+    <meta name="robots" content="<?= $meta['index'] ? 'index,follow' : ($preventCrawling ? 'noindex,nofollow' : 'noindex,follow') ?>">
     <?php if (!$preview && $mode !== 'missing'): ?><link rel="canonical" href="<?= h($meta['canonical']) ?>"><?php endif ?>
     <meta property="og:type" content="<?= $group === 'aktualnosci' && $mode === 'detail' ? 'article' : 'website' ?>">
     <meta property="og:locale" content="pl_PL">
@@ -46,7 +46,7 @@
 <?php elseif ($mode === 'detail'): ?>
     <?php require ROOT . '/views/pages/' . $group . '.php' ?>
     <?php if ($related): ?>
-        <section class="wrap page-section related-pages"><h2>Powiązane usługi i lokalizacje</h2><ul>
+        <section class="wrap page-section related-pages"><h2>Powiązane strony</h2><ul>
             <?php foreach ($related as $url => $label): ?><li><a href="<?= h($url) ?>"><?= h($label) ?> <?= icon('arrow', 16) ?></a></li><?php endforeach ?>
         </ul></section>
     <?php endif ?>

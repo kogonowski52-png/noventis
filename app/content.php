@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/editorial.php';
+
 function service(string $title, string $image, string $icon, string $intro, array $scope, string $detail, array $faq): array
 {
     return compact('title', 'image', 'icon', 'intro', 'scope', 'detail', 'faq');
@@ -10,7 +12,7 @@ function service(string $title, string $image, string $icon, string $intro, arra
 function defaults(): array
 {
     static $catalogue;
-    return $catalogue ??= [
+    return $catalogue ??= editorialDefaults([
         'uslugi' => [
             'utrzymanie-czystosci' => service('Utrzymanie czystości', 'clean', 'sparkle',
                 'Regularne sprzątanie biur, części wspólnych i obiektów przemysłowych. Dobieramy częstotliwość prac do ruchu w budynku i godzin jego użytkowania.',
@@ -55,7 +57,7 @@ function defaults(): array
             'harmonogram-calosciowej-obslugi' => ['title' => 'Jak ustalić harmonogram stałej obsługi?', 'intro' => 'Rozpisz prace powtarzalne, sezonowe i zgłaszane w trakcie użytkowania obiektu.', 'detail' => "Zacznij od stref największego ruchu, na przykład wejść, wind, sanitariatów i parkingów. Zapisz oczekiwane częstotliwości oraz okna czasowe, w których można prowadzić prace.\n\nDla prac sezonowych określ, kiedy zmienia się harmonogram i kto potwierdza rozpoczęcie dodatkowych czynności. Przy zdarzeniach pilnych ustal osobę kontaktową, kanał zgłoszenia i procedurę akceptacji kosztów."],
         ],
         'realizacje' => [],
-    ];
+    ]);
 }
 
 function audienceDefaults(): array

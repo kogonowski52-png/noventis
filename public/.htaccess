@@ -6,3 +6,9 @@ RewriteRule ^ index.php [L]
 <FilesMatch "^\.">
     Require all denied
 </FilesMatch>
+<IfModule mod_headers.c>
+    <FilesMatch "\.(?:webp|woff2|svg)$">
+        Header set Cache-Control "public, max-age=604800"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>

@@ -2,18 +2,19 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/app/bootstrap.php';
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 
-$email = strtolower(trim($argv[1] ?? ''));
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
-    fwrite(STDERR, "Użycie: php bin/admin-user.php adres-email. Przekaż hasło przez standardowe wejście.\n");
+require dirname(__DIR__) . '/app/bootstrap.php';
+require ROOT . '/app/install.php';
+
+try {
+    [$email, $hash] = adminCredentials($argv[1] ?? '', rtrim((string) fgets(STDIN), "\r\n"));
+    query('INSERT INTO admins (email, password_hash) VALUES (?, ?) ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash)', [$email, $hash]);
+    echo "Zapisano konto administratora.\n";
+} catch (DomainException $error) {
+    fwrite(STDERR, $error->getMessage() . " Użycie: php bin/admin-user.php adres-email. Podaj hasło przez standardowe wejście.\n");
     exit(2);
 }
-$password = rtrim((string) fgets(STDIN), "\r\n");
-if (mb_strlen($password) < 14 || strlen($password) > 72) {
-    fwrite(STDERR, "Hasło musi mieć co najmniej 14 znaków i maksymalnie 72 bajty.\n");
-    exit(2);
-}
-$hash = password_hash($password, PASSWORD_DEFAULT);
-query('INSERT INTO admins (email, password_hash) VALUES (?, ?) ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash)', [$email, $hash]);
-echo "Zapisano konto administratora.\n";

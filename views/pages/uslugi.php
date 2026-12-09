@@ -1,5 +1,7 @@
 <section class="page-section wrap<?= !empty($item['image']) ? ' split' : '' ?>">
     <div class="prose">
+        <?php if ($hasForm): ?><a href="#formularz" class="button button-dark">Zapytaj o wycenę <?= icon('arrow', 17) ?></a><?php endif ?>
+        <p>Wskaż obiekt i oczekiwany zakres, aby otrzymać wycenę.</p>
         <?php if (!empty($item['scope'])): ?>
         <h2>Zakres prac</h2>
         <ul class="scope-list"><?php foreach ($item['scope'] as $task): ?><li><?= h($task) ?></li><?php endforeach ?></ul>
@@ -8,7 +10,7 @@
         <h2>Jak organizujemy współpracę</h2>
         <?php renderContent($item['detail']); ?>
         <?php endif ?>
-        <?php if ($hasForm): ?><a href="#formularz" class="button button-dark">Zapytaj o wycenę <?= icon('arrow', 17) ?></a><?php endif ?>
+
     </div>
     <?php if (!empty($item['image'])): ?>
         <div class="detail-photos">

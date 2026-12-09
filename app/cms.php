@@ -22,7 +22,7 @@ function fixedPages(): array
     ];
     $result = defaults()['strony'];
     foreach (GROUPS + $pages as $slug => [$title, $intro]) {
-        $result[$slug] = compact('title', 'intro');
+        $result[$slug] = array_replace(compact('title', 'intro'), $result[$slug] ?? []);
     }
     return $result;
 }
@@ -233,9 +233,9 @@ function postedContent(string $kind, string $slug, bool $publish): array
             throw new DomainException('Wybierz maksymalnie 20 powiązań.');
         }
         foreach ($links as $link) {
-            if (!preg_match('~^/(?:uslugi|lokalnie)/[a-z0-9]+(?:-[a-z0-9]+)*$~D', $link)
+            if (!preg_match('~^/(?:uslugi|lokalnie|dla-kogo|aktualnosci|realizacje)/[a-z0-9]+(?:-[a-z0-9]+)*$~D', $link)
                 || $link === cmsPath($kind, $slug)) {
-                throw new DomainException('Powiązanie musi wskazywać inną usługę lub stronę lokalną.');
+                throw new DomainException('Powiązanie musi wskazywać inną usługę, lokalizację, branżę, poradnik lub realizację.');
             }
         }
         $entry['related'] = array_values(array_unique($links));

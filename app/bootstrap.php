@@ -55,6 +55,7 @@ function sessionStart(): void
         return;
     }
     ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
     session_name('noventis_session');
     session_set_cookie_params([
         'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
@@ -76,6 +77,11 @@ function validCsrf(): bool
         && hash_equals($_SESSION['csrf'], $_POST['csrf']);
 }
 
+function indexingEnabled(): bool
+{
+    return config('APP_ENV') === 'production' && config('APP_INDEXING') === 'enabled';
+}
+
 function securityHeaders(): void
 {
     $google = analyticsId() !== '';
@@ -86,6 +92,9 @@ function securityHeaders(): void
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header_remove('X-Powered-By');
+    if (!indexingEnabled()) {
+        header('X-Robots-Tag: noindex, nofollow');
+    }
     if (config('APP_ENV', 'production') !== 'local') {
         header('Strict-Transport-Security: max-age=31536000');
     }

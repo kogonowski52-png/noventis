@@ -65,7 +65,7 @@
             <?php cmsMediaSelect('image', 'Zdjęcie', $entry['image'] ?? '', $photos); ?>
             <label class="field">Opis alternatywny zdjęcia<input name="alt" value="<?= h($entry['alt'] ?? '') ?>" maxlength="255"></label>
             <label class="choice"><input type="checkbox" name="related_mode" value="manual"<?= isset($entry['related']) ? ' checked' : '' ?>> Ustaw własną listę powiązań</label>
-            <label class="field">Powiązane usługi i lokalizacje<textarea name="related"><?= h(implode("\n", $entry['related'] ?? defaultRelations($kind, $slug, $entry))) ?></textarea><small>Jedna ścieżka /uslugi/… lub /lokalnie/… w wierszu. Bez zaznaczenia CMS dobierze powiązania automatycznie.</small></label>
+            <label class="field">Powiązane strony<textarea name="related"><?= h(implode("\n", $entry['related'] ?? defaultRelations($kind, $slug, $entry))) ?></textarea><small>Jedna ścieżka w wierszu, np. /uslugi/… albo /aktualnosci/… Bez zaznaczenia CMS dobierze powiązania automatycznie.</small></label>
         <?php endif ?>
 
         <h2 class="admin-subhead">SEO i media społecznościowe</h2>

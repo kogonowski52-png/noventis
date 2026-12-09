@@ -35,17 +35,55 @@ function checkUpload(array $file, bool $public): array
         // Decode escaped PDF name bytes before checking for common active objects.
         $names = preg_replace_callback('/#([0-9a-f]{2})/i', static fn(array $match): string => chr(hexdec($match[1])), $data);
         if (!str_starts_with($data, '%PDF-') || !str_ends_with(rtrim($data), '%%EOF')
-            || preg_match('~/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|OpenAction|AA)\b~i', $names)) {
+            || preg_match('~/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|OpenAction|AA|Encrypt|XFA)\b~i', $names)) {
             throw new DomainException('Prześlij dokument PDF bez aktywnych elementów i plików osadzonych.');
         }
     } else {
         $size = @getimagesize($file['tmp_name']);
-        if (!$size || ($size['mime'] ?? '') !== $mime || $size[0] * $size[1] > 20000000) {
+        if (!$size || ($size['mime'] ?? '') !== $mime || $size[0] * $size[1] > 20000000 || max($size[0], $size[1]) > 12000) {
             throw new DomainException('Zdjęcie jest uszkodzone lub przekracza 20 megapikseli.');
         }
     }
+    scanUpload($file['tmp_name']);
     return ['id' => bin2hex(random_bytes(16)), 'name' => mb_strcut($name, 0, 235), 'mime' => $mime,
         'size' => (int) $file['size'], 'tmp' => $file['tmp_name']];
+}
+
+function scanUpload(string $path): void
+{
+    $scanner = config('UPLOAD_SCANNER');
+    if ($scanner === '') {
+        return;
+    }
+    if (!str_starts_with($scanner, '/') || !is_executable($scanner) || !function_exists('proc_open')) {
+        error_log('NOVENTIS upload scanner configuration is unavailable');
+        throw new DomainException('Weryfikacja plików jest czasowo niedostępna. Spróbuj ponownie lub wyślij zapytanie bez pliku.');
+    }
+    $process = @proc_open([$scanner, '--no-summary', $path], [
+        ['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w'],
+    ], $pipes, null, []);
+    if (!is_resource($process)) {
+        throw new DomainException('Weryfikacja plików jest czasowo niedostępna.');
+    }
+    $deadline = hrtime(true) + 10_000_000_000;
+    do {
+        $state = proc_get_status($process);
+        if (!$state['running']) {
+            break;
+        }
+        usleep(50_000);
+    } while (hrtime(true) < $deadline);
+    if ($state['running']) {
+        proc_terminate($process, 9);
+    }
+    proc_close($process);
+    if ($state['exitcode'] === 1) {
+        throw new DomainException('Skaner odrzucił załącznik. Usuń ten plik z zapytania.');
+    }
+    if ($state['exitcode'] !== 0) {
+        error_log('NOVENTIS upload scanner did not complete successfully');
+        throw new DomainException('Weryfikacja plików jest czasowo niedostępna. Spróbuj ponownie lub wyślij zapytanie bez pliku.');
+    }
 }
 
 function privatePath(string $id): string

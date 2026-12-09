@@ -6,6 +6,24 @@
     <div><small>Linki zewnętrzne bez weryfikacji</small><strong><?= h($report['external']) ?></strong></div>
 </div>
 <section class="admin-panel">
+    <h2>Kompletność SEO wszystkich publicznych stron</h2>
+    <p>Kontrola obejmuje tytuł, opis, canonical, Open Graph i treść. Mapa wskazuje kwalifikację po włączeniu indeksowania na produkcji.</p>
+    <?php if (!indexingEnabled()): ?><p class="notice">Indeksowanie tego środowiska jest wyłączone.</p><?php endif ?>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Kompletność SEO wszystkich podstron">
+        <table><thead><tr><th scope="col">Adres i edycja</th><th scope="col">Tytuł i opis</th><th scope="col">Kompletność</th><th scope="col">Dyrektywa</th><th scope="col">Sitemap</th></tr></thead><tbody>
+            <?php foreach ($report['completeness'] as $entry): ?>
+                <tr>
+                    <td><a href="<?= h($entry['editor']) ?>"><?= h($entry['path']) ?></a></td>
+                    <td><?= h(implode(' / ', array_map(static fn(bool $custom): string => $custom ? 'indywidualny' : 'z treści', $entry['custom']))) ?></td>
+                    <td><?= $entry['missing'] ? h('Brak: ' . implode(', ', $entry['missing'])) : 'Kompletne (5/5)' ?></td>
+                    <td><?= $entry['index'] ? 'index' : 'noindex' ?></td>
+                    <td><?= $entry['inSitemap'] ? 'kwalifikuje się' : 'poza mapą' ?></td>
+                </tr>
+            <?php endforeach ?>
+        </tbody></table>
+    </div>
+</section>
+<section class="admin-panel admin-subhead">
     <h2>Raport bieżącej publikacji</h2>
     <p>Raport sprawdza metadane, canonical, cele przekierowań i adresy wewnętrzne użyte w treści oraz powiązaniach.</p>
     <?php if (!$report['problems']): ?><p>Brak uwag dla opublikowanych stron.</p><?php else: ?>

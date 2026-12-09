@@ -21,8 +21,9 @@ function admin(string $path, string $method): void
     header('Cache-Control: private, no-store');
     sessionStart();
     $adminId = (int) ($_SESSION['admin_id'] ?? 0);
-    if ($adminId && (time() - (int) ($_SESSION['active_at'] ?? 0) > 1800)) {
-        unset($_SESSION['admin_id'], $_SESSION['active_at'], $_SESSION['csrf']);
+    if ($adminId && (time() - (int) ($_SESSION['active_at'] ?? 0) > 1800
+        || time() - (int) ($_SESSION['signed_in_at'] ?? 0) > 28800)) {
+        unset($_SESSION['admin_id'], $_SESSION['active_at'], $_SESSION['signed_in_at'], $_SESSION['csrf']);
         session_regenerate_id(true);
         $adminId = 0;
     }
@@ -41,7 +42,7 @@ function admin(string $path, string $method): void
                 exit('Zbyt wiele prób logowania. Spróbuj ponownie później.');
             }
             $email = strtolower(post('email'));
-            $password = post('password');
+            $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
             $account = strlen($email) <= 254 ? query('SELECT * FROM admins WHERE email = ?', [$email])->fetch() : false;
             $fallback = '$2y$12$4IP8arDiZpN4x0.2W9rnI.sCeF4K5sUqdq259ImtOLyb6nvJPmO0.';
             if (strlen($password) > 72 || !password_verify($password, $account['password_hash'] ?? $fallback) || !$account) {
@@ -50,7 +51,7 @@ function admin(string $path, string $method): void
             session_regenerate_id(true);
             unset($_SESSION['csrf']);
             $_SESSION['admin_id'] = (int) $account['id'];
-            $_SESSION['active_at'] = time();
+            $_SESSION['active_at'] = $_SESSION['signed_in_at'] = time();
             audit((int) $account['id'], 'Logowanie');
             redirect('/admin');
         }
@@ -122,7 +123,9 @@ function handleAdminAction(string $path, int $adminId): never
     if ($path === '/admin/wyloguj') {
         audit($adminId, 'Wylogowanie');
         $_SESSION = [];
-        session_regenerate_id(true);
+        $cookie = session_get_cookie_params();
+        unset($cookie['lifetime']);
+        setcookie(session_name(), '', ['expires' => time() - 3600] + $cookie);
         session_destroy();
         redirect('/admin');
     }

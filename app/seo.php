@@ -54,7 +54,7 @@ function sitemap(): void
     header('Content-Type: application/xml; charset=utf-8');
     header('Cache-Control: no-cache');
     echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-    foreach (publicRoutes() as $path => $item) {
+    foreach (indexingEnabled() ? publicRoutes() : [] as $path => $item) {
         $meta = metadata($path, $item);
         if (!$meta['index'] || $meta['canonical'] !== appUrl($path)) {
             continue;
@@ -118,6 +118,7 @@ function seoReport(): array
     $problems = [];
     $titles = $descriptions = [];
     $external = 0;
+    $completeness = [];
     $internal = static function (string $url): ?string {
         if (str_starts_with($url, '/') && !str_starts_with($url, '//')) {
             return $url;
@@ -127,6 +128,22 @@ function seoReport(): array
     };
     foreach ($routes as $path => $item) {
         $meta = metadata($path, $item);
+        [$kind, $slug] = array_pad(explode('/', ltrim($path, '/'), 2), 2, null);
+        $checks = [
+            'Tytuł' => trim($meta['title']) !== '',
+            'Opis' => trim($meta['description']) !== '',
+            'Canonical' => filter_var($meta['canonical'], FILTER_VALIDATE_URL) !== false,
+            'Open Graph' => trim($meta['og_title']) !== '' && trim($meta['og_description']) !== '' && $meta['image'] !== '',
+            'Treść' => $slug === null ? trim($item['intro']) !== '' : trim($item['detail'] ?? '') !== '',
+        ];
+        $completeness[] = [
+            'path' => $path,
+            'editor' => '/admin/tresci?' . http_build_query(['rodzaj' => $slug === null ? 'strony' : $kind, 'wpis' => $slug ?? ($kind ?: 'start')]),
+            'custom' => [!empty($item['seo_title']), !empty($item['seo_description'])],
+            'missing' => array_keys(array_filter($checks, static fn(bool $exists): bool => !$exists)),
+            'index' => $meta['index'],
+            'inSitemap' => $meta['index'] && $meta['canonical'] === appUrl($path),
+        ];
         if ($meta['index']) {
             foreach (['title' => 'tytuł', 'description' => 'opis'] as $field => $label) {
                 $value = $meta[$field];
@@ -180,7 +197,7 @@ function seoReport(): array
             $problems[] = [$source, isset($rules[$destination]) ? 'Łańcuch przekierowań' : 'Cel 301 jest nieosiągalny', $destination];
         }
     }
-    return ['pages' => count($routes), 'redirects' => count($rules), 'external' => $external, 'problems' => $problems];
+    return ['pages' => count($routes), 'redirects' => count($rules), 'external' => $external, 'problems' => $problems, 'completeness' => $completeness];
 }
 
 function validPageFragment(string $path, string $fragment): bool
