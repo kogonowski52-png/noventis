@@ -44,11 +44,13 @@ Pliki przechodzą kontrolę rozmiaru, typu i formatu. Obrazy są ponownie kodowa
 
 ## Praca lokalna i testy
 
-Po skonfigurowaniu odrębnej bazy testowej i `.env` z `APP_ENV=local` uruchom serwer PHP.
+Skonfiguruj odrębną bazę testową oraz konto administratora. Do testów sitemap i metadanych uruchom wariant produkcyjny wyłącznie na lokalnym adresie pętli zwrotnej. Zwykła praca z `APP_ENV=local` zachowuje blokadę indeksowania.
 
 ```bash
 php bin/migrate.php
-php -d upload_max_filesize=8M -d post_max_size=35M -S 127.0.0.1:3000 -t public public/router.php
+APP_ENV=production APP_INDEXING=enabled APP_URL=http://127.0.0.1:3000 \
+  php -d upload_max_filesize=8M -d post_max_size=35M \
+  -S 127.0.0.1:3000 -t public public/router.php
 ```
 
 Dołączony skrypt sprawdza widoki o pięciu rozdzielczościach, trasy i sitemapę, nawigację mobilną, dostępność przy użyciu axe, formularze i załączniki, kontrolę dostępu, edycję zapytań oraz publikację przez panel. Uruchamiaj go wyłącznie na bazie testowej, z kontem testowym. Wykonuje zapisy i testuje dodawanie oraz usuwanie treści. `TEST_ADMIN_PASSWORD` i `TEST_ADMIN_EMAIL` przekazuj jako zmienne procesu.
@@ -79,7 +81,7 @@ W panelu **Treści i SEO** wybierz dział i wpis. Wpisz tytuł, wprowadzenie i t
 
 1. Wdróż serwis na docelowej domenie HTTPS. W `.env` ustaw `APP_URL` z docelowym protokołem i nazwą hosta, np. `https://www.twoja-domena.pl`. Sprawdź z publicznego połączenia, czy strona główna oraz najważniejsze usługi zwracają 200 i wskazują właściwe adresy canonical.
 2. Dodaj usługę domenową w Search Console i zweryfikuj ją rekordem DNS TXT podanym przez Google. Jeśli używasz usługi **Prefiks adresu URL**, wpisz dokładny adres z `APP_URL`. Token z metatagu HTML możesz zapisać w panelu **Ustawienia** albo w `GOOGLE_SITE_VERIFICATION`. Zmienna środowiskowa ma pierwszeństwo.
-3. Otwórz publiczne `/robots.txt` i `/sitemap.xml`. W mapie powinny znajdować się docelowe adresy HTTPS stron 200, które dopuszczają indeksowanie i wskazują siebie jako canonical. W Search Console przejdź do **Mapy witryn** i prześlij `sitemap.xml`.
+3. Po przejściu [checklisty wdrożenia](docs/WDROZENIE.md) ustaw `APP_INDEXING=enabled`. Otwórz publiczne `/robots.txt` i `/sitemap.xml`. W mapie powinny znajdować się docelowe adresy HTTPS stron 200, które dopuszczają indeksowanie i wskazują siebie jako canonical. W Search Console przejdź do **Mapy witryn** i prześlij `sitemap.xml`.
 4. W **Sprawdzaniu adresu URL** skontroluj stronę główną i najważniejsze usługi. Jeśli test adresu na żywo przejdzie pomyślnie, zażądaj zindeksowania wybranych adresów. Pozostałe strony Google może odkryć z mapy i linków wewnętrznych.
 5. Monitoruj raport **Indeksowanie stron** i sprawdzaj przyczyny wykluczeń. Po zmianie adresu skontroluj w panelu przekierowanie 301 i usuń odnośniki do starego adresu z publikowanych treści. Zwykłe strony usługowe korzystają z mapy i Search Console. Google Indexing API jest przeznaczone dla innych typów treści.
 
@@ -90,3 +92,8 @@ Identyfikator strumienia GA4 można także wpisać w panelu **Ustawienia**. Stro
 ### Test CMS
 
 Po przygotowaniu odrębnej bazy i konta uruchom `NODE_PATH=/tmp/noventis-test/node_modules node tests/cms-seo.cjs`. Flaga `--crawl` ogranicza test do odczytu tras i metadanych z wyłączonym JavaScript. Pełny test wykonuje publikacje oraz zapisy w panelu i bazie. Ustaw `APP_URL` i `TEST_URL` na ten sam adres testowy.
+
+
+### Audyt wydania
+
+Zobacz [raport audytu](docs/AUDYT.md) z listą przejrzanych adresów, wynikami Lighthouse i zakresem kontroli bezpieczeństwa. `tests/release.cjs --screenshots` wykonuje zrzuty na 390 i 1536 px. Bez flagi skrypt sprawdza izolację plików, sesje oraz limity żądań. Uruchom go na osobnej bazie, ponieważ celowo wyczerpuje limity. Opcjonalny `TEST_STAGING_URL` wskazuje serwer z blokadą indeksowania, a `TEST_PHP` ścieżkę do CLI PHP z tym samym katalogiem sesji co lokalny serwer. Te ustawienia umożliwiają sprawdzenie nagłówków stagingu i wymuszonego wygaśnięcia sesji.
