@@ -1,6 +1,6 @@
 <section class="page-section wrap"><div class="prose">
 <?php if (!empty($item['detail'])): ?>
-    <div id="formularz-dane"><?php foreach (preg_split('/\R\s*\R/u', $item['detail']) as $paragraph): ?><p><?= nl2br(h($paragraph)) ?></p><?php endforeach ?></div>
+    <div id="formularz-dane"><?php renderContent($item['detail']); ?></div>
     <?php if ($mode === 'cookies'): ?><button class="button button-dark" type="button" data-cookie-open>Zmień ustawienia cookie</button><?php endif ?>
 <?php elseif ($mode === 'polityka-prywatnosci'): ?>
     <h2 id="formularz-dane">Dane z formularza</h2>

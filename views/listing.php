@@ -16,6 +16,7 @@
     </nav>
     <?php if (!$visible): ?><p><?= $active ? 'Nie opublikowaliśmy jeszcze realizacji w tej kategorii.' : 'Opisy zrealizowanych prac pojawią się po publikacji pierwszych projektów.' ?></p><?php endif ?>
     <?php endif ?>
+    <?php if (!empty($item['detail'])): ?><div class="prose listing-intro"><?php renderContent($item['detail']); ?></div><?php endif ?>
     <div class="list-grid">
         <?php foreach ($visible as $key => $entry): ?>
         <article class="list-card">

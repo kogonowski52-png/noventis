@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 const LEAD_STATES = ['new' => 'Nowe', 'contacted' => 'W kontakcie', 'offered' => 'Oferta wysłana', 'won' => 'Zaakceptowane', 'closed' => 'Zamknięte'];
-const EDITABLE_GROUPS = ['uslugi', 'dla-kogo', 'lokalnie', 'realizacje', 'aktualnosci', 'strony'];
-const FIXED_PAGES = ['start', 'o-nas', 'kontakt', 'uslugi', 'dla-kogo', 'lokalnie', 'realizacje', 'aktualnosci', 'wycena', 'polityka-prywatnosci', 'cookies'];
 
 function audit(int $admin, string $event): void
 {
@@ -70,10 +68,28 @@ function admin(string $path, string $method): void
     if ($method === 'POST') {
         handleAdminAction($path, $adminId);
     }
+    if ($path === '/admin/podglad') {
+        $kind = is_string($_GET['rodzaj'] ?? null) ? $_GET['rodzaj'] : '';
+        $slug = is_string($_GET['wpis'] ?? null) ? $_GET['wpis'] : '';
+        if (validCmsKey($kind, $slug)) {
+            $entry = workflowEntries($kind)[$slug] ?? null;
+            if ($entry !== null) {
+                $original = $kind === 'strony' ? (fixedPages()[$slug] ?? []) : (defaults()[$kind][$slug] ?? []);
+                $draft = isset($entry['_draft']) ? array_replace($original, $entry['_draft']) : $entry;
+                $draft['title'] = $draft['title'] ?: $slug;
+                $draft['intro'] ??= '';
+                site(cmsPath($kind, $slug), $draft);
+                return;
+            }
+        }
+        http_response_code(404);
+        exit('Nie znaleziono treści do podglądu.');
+    }
     [$view, $heading] = match ($path) {
         '/admin' => ['dashboard', 'Pulpit'],
         '/admin/zapytania' => ['leads', 'Zapytania ofertowe'],
         '/admin/tresci' => ['content', 'Zarządzanie treścią'],
+        '/admin/seo' => ['seo', 'Raport SEO i przekierowania'],
         '/admin/media' => ['media', 'Biblioteka zdjęć'],
         '/admin/ustawienia' => ['settings', 'Dane firmy i SMTP'],
         '/admin/rejestr' => ['audit', 'Rejestr zdarzeń'],
@@ -126,8 +142,15 @@ function handleAdminAction(string $path, int $adminId): never
             if (in_array($kind, EDITABLE_GROUPS, true)) {
                 $fallback = '/admin/tresci?rodzaj=' . $kind;
             }
-            saveContent($kind, $slug, $adminId);
-            adminMessage('Zapisano treść.', $fallback . '&wpis=' . rawurlencode($slug));
+            if (validCmsKey($kind, $slug)) {
+                $fallback .= '&wpis=' . rawurlencode($slug);
+            }
+            $result = saveContent($kind, $slug, $adminId);
+            adminMessage($result, $fallback);
+        }
+        if ($path === '/admin/seo') {
+            saveRedirect($adminId);
+            adminMessage('Zapisano przekierowania.', $path);
         }
         if ($path === '/admin/media') {
             editMedia($adminId);
@@ -172,7 +195,8 @@ function editLead(int $lead, int $adminId): void
 function settingFields(): array
 {
     return ['address' => 'Adres firmy', 'phone' => 'Telefon', 'email' => 'Publiczny adres e-mail',
-        'krs' => 'KRS', 'nip' => 'NIP', 'regon' => 'REGON', 'smtp_host' => 'Serwer SMTP',
+        'krs' => 'KRS', 'nip' => 'NIP', 'regon' => 'REGON', 'ga4_id' => 'Identyfikator GA4',
+        'google_site_verification' => 'Token weryfikacyjny Search Console', 'smtp_host' => 'Serwer SMTP',
         'smtp_port' => 'Port SMTP', 'smtp_mode' => 'Szyfrowanie', 'smtp_user' => 'Użytkownik SMTP',
         'smtp_from' => 'Adres nadawcy', 'smtp_to' => 'Adres do powiadomień'];
 }
@@ -191,6 +215,10 @@ function saveCompany(int $adminId): void
         if ($data[$key] !== '' && !filter_var($data[$key], FILTER_VALIDATE_EMAIL)) {
             throw new DomainException('Wpisz poprawny adres e-mail.');
         }
+    }
+    if (($data['ga4_id'] !== '' && !preg_match('/^G-[A-Z0-9]+$/D', $data['ga4_id']))
+        || ($data['google_site_verification'] !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/D', $data['google_site_verification']))) {
+        throw new DomainException('Sprawdź identyfikator GA4 lub token Search Console.');
     }
     if ($data['smtp_host'] !== '' && !preg_match('/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/Di', $data['smtp_host'])) {
         throw new DomainException('Podaj nazwę hosta SMTP bez protokołu.');
@@ -215,6 +243,20 @@ function saveCompany(int $adminId): void
         db()->rollBack();
         throw $error;
     }
+}
+
+function cmsMediaSelect(string $name, string $label, string $selected, array $photos): void
+{
+    ?>
+    <label class="field"><span id="<?= h($name) ?>-label"><?= h($label) ?></span>
+        <select name="<?= h($name) ?>" aria-labelledby="<?= h($name) ?>-label">
+            <option value="">Domyślne lub bez zdjęcia</option>
+            <?php foreach ($photos as $photo): ?>
+                <option value="<?= h($photo['id']) ?>"<?= $selected === $photo['id'] ? ' selected' : '' ?>><?= h($photo['description'] ?: $photo['original_name']) ?></option>
+            <?php endforeach ?>
+        </select>
+    </label>
+    <?php
 }
 
 function mediaList(): array
@@ -243,8 +285,11 @@ function editMedia(int $adminId): void
         try {
             $available = query('SELECT 1 FROM files WHERE id = ? AND lead_id IS NULL FOR UPDATE', [$id])->fetchColumn();
             if ($available) {
-                if (query("SELECT 1 FROM content WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.image')) = ? LIMIT 1", [$id])->fetchColumn()) {
-                    throw new DomainException('Zdjęcie jest używane w opublikowanej treści.');
+                if (query("SELECT 1 FROM content WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.image')) = ?
+                    OR JSON_UNQUOTE(JSON_EXTRACT(payload, '$.og_image')) = ?
+                    UNION ALL SELECT 1 FROM content_workflow WHERE JSON_UNQUOTE(JSON_EXTRACT(draft, '$.image')) = ?
+                    OR JSON_UNQUOTE(JSON_EXTRACT(draft, '$.og_image')) = ? LIMIT 1", [$id, $id, $id, $id])->fetchColumn()) {
+                    throw new DomainException('Zdjęcie jest używane w treści lub w wersji roboczej.');
                 }
                 query('DELETE FROM files WHERE id = ?', [$id]);
                 audit($adminId, 'Usunięcie zdjęcia ' . $id);
@@ -267,73 +312,6 @@ function lines(string $value): array
     return array_values(array_filter(array_map('trim', preg_split('/\R/u', $value) ?: []), static fn(string $line): bool => $line !== ''));
 }
 
-function saveContent(string $kind, string $slug, int $adminId): void
-{
-    if (!in_array($kind, EDITABLE_GROUPS, true) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug) || strlen($slug) > 120
-        || ($kind === 'strony' && !in_array($slug, FIXED_PAGES, true))) {
-        throw new DomainException('Sprawdź dział i adres wpisu.');
-    }
-    $original = defaults()[$kind][$slug] ?? null;
-    if (post('action') === 'delete') {
-        query('DELETE FROM content WHERE kind = ? AND slug = ?', [$kind, $slug]);
-        audit($adminId, 'Usunięcie wpisu lub zmian ' . $kind . '/' . $slug);
-        adminMessage($original ? 'Przywrócono treść domyślną.' : 'Usunięto wpis.', '/admin/tresci?rodzaj=' . $kind);
-    }
-    $entry = [];
-    foreach (['title' => 150, 'intro' => 500, 'detail' => 14000, 'seo_title' => 150, 'seo_description' => 320, 'alt' => 255] as $key => $limit) {
-        $value = post($key);
-        if (!mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > $limit) {
-            throw new DomainException('Jedno z pól treści przekracza dozwoloną długość.');
-        }
-        if ($value !== '' || in_array($key, ['title', 'intro', 'detail'], true)) {
-            $entry[$key] = $value;
-        }
-    }
-    if (!$entry['title'] || !$entry['intro'] || (in_array($kind, ['realizacje', 'aktualnosci', 'lokalnie'], true) && !$entry['detail'])) {
-        throw new DomainException('Wpisz tytuł, wprowadzenie oraz treść, jeśli jest wymagana.');
-    }
-    $entry['scope'] = lines(post('scope'));
-    $entry['faq'] = [];
-    foreach (lines(post('faq')) as $line) {
-        [$question, $answer] = array_pad(explode('|', $line, 2), 2, '');
-        if (!trim($question) || !trim($answer)) {
-            throw new DomainException('W FAQ oddziel pytanie od odpowiedzi znakiem |.');
-        }
-        $entry['faq'][trim($question)] = trim($answer);
-    }
-    if ($kind === 'realizacje') {
-        $category = post('category');
-        if (!isset(catalogue()['uslugi'][$category])) {
-            throw new DomainException('Wybierz kategorię realizacji.');
-        }
-        $entry['category'] = $category;
-    }
-    $image = post('image');
-    if ($kind === 'strony' && $slug === 'start') {
-        foreach (['hero_title', 'hero_accent'] as $key) {
-            $value = post($key);
-            if ($value !== '') {
-                $entry[$key] = mb_substr($value, 0, 120);
-            }
-        }
-    }
-    db()->beginTransaction();
-    try {
-        if ($image !== '') {
-            if (!preg_match('/^[a-f0-9]{32}$/D', $image)
-                || !query('SELECT 1 FROM files WHERE id = ? AND lead_id IS NULL FOR UPDATE', [$image])->fetchColumn()) {
-                throw new DomainException('Wybierz zdjęcie z biblioteki.');
-            }
-            $entry['image'] = $image;
-        }
-        query('INSERT INTO content (kind, slug, payload) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE payload = VALUES(payload)', [$kind, $slug, json($entry)]);
-        audit($adminId, 'Zapis treści ' . $kind . '/' . $slug);
-        db()->commit();
-    } catch (Throwable $error) {
-        db()->rollBack();
-        throw $error;
-    }
-}
 
 function spreadsheetCell(string $value): string
 {

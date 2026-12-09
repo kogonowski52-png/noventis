@@ -1,7 +1,7 @@
 <?php
 $flash = $_SESSION['admin_message'] ?? null;
 unset($_SESSION['admin_message']);
-$links = ['/admin' => 'Pulpit', '/admin/zapytania' => 'Zapytania', '/admin/tresci' => 'Treści i SEO', '/admin/media' => 'Zdjęcia', '/admin/ustawienia' => 'Ustawienia', '/admin/rejestr' => 'Rejestr zdarzeń'];
+$links = ['/admin' => 'Pulpit', '/admin/zapytania' => 'Zapytania', '/admin/tresci' => 'Treści i SEO', '/admin/seo' => 'Raport SEO', '/admin/media' => 'Zdjęcia', '/admin/ustawienia' => 'Ustawienia', '/admin/rejestr' => 'Rejestr zdarzeń'];
 ?>
 <!doctype html>
 <html lang="pl">
@@ -10,6 +10,7 @@ $links = ['/admin' => 'Pulpit', '/admin/zapytania' => 'Zapytania', '/admin/tresc
     <title><?= h($heading) ?> | NOVENTIS PSA</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
     <link rel="stylesheet" href="/assets/site.css"><link rel="stylesheet" href="/assets/admin.css">
+    <?php if ($view === 'content'): ?><script src="/assets/admin-seo.js" defer></script><?php endif ?>
 </head>
 <body class="admin-body">
 <a class="skip" href="#tresc">Przejdź do treści</a>
@@ -35,7 +36,7 @@ $links = ['/admin' => 'Pulpit', '/admin/zapytania' => 'Zapytania', '/admin/tresc
     <?php if ($flash): ?><div role="<?= $flash['error'] ? 'alert' : 'status' ?>" class="notice<?= $flash['error'] ? ' error' : '' ?>"><?= h($flash['message']) ?></div><?php endif ?>
     <?php
     $templates = ['dashboard' => 'admin-leads', 'leads' => 'admin-leads', 'lead' => 'admin-leads',
-        'content' => 'admin-content', 'media' => 'admin-content', 'settings' => 'admin-content', 'audit' => 'admin-leads'];
+        'content' => 'admin-content', 'media' => 'admin-content', 'settings' => 'admin-content', 'audit' => 'admin-leads', 'seo' => 'admin-seo'];
     if (isset($templates[$view])) {
         require ROOT . '/views/' . $templates[$view] . '.php';
     } else {

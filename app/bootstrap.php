@@ -78,7 +78,7 @@ function validCsrf(): bool
 
 function securityHeaders(): void
 {
-    $google = preg_match('/^G-[A-Z0-9]+$/D', config('GA4_ID'));
+    $google = analyticsId() !== '';
     $scripts = $google ? ' https://www.googletagmanager.com' : '';
     $connections = $google ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
     header("Content-Security-Policy: default-src 'self'; script-src 'self'$scripts; connect-src 'self'$connections; img-src 'self' data:$connections; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");

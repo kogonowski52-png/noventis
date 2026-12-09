@@ -231,3 +231,37 @@ td a,
     flex-wrap: wrap;
   }
 }
+
+.entry-state {
+  display: block;
+  font-weight: 500;
+  color: #355049;
+}
+.seo-sample {
+  color: #35404b;
+  background: #f3f6f7;
+  border: 1px solid #d5dddd;
+  border-radius: 8px;
+  padding: 18px;
+}
+.seo-sample p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.seo-sample-url,
+.seo-sample small {
+  font-size: 13px;
+}
+.seo-sample-title {
+  color: #1a0dab;
+  font-size: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seo-sample [data-result-description] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

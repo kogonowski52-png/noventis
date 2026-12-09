@@ -1,25 +1,20 @@
 <?php if ($view === 'content'):
-    $all = catalogue();
+    $all = catalogue(false);
     $groups = ['uslugi' => 'Usługi', 'dla-kogo' => 'Dla kogo', 'lokalnie' => 'Strony lokalne', 'realizacje' => 'Realizacje', 'aktualnosci' => 'Aktualności', 'strony' => 'Pozostałe podstrony'];
+    $labels = ['published' => 'Opublikowana', 'draft' => 'Robocza', 'hidden' => 'Ukryta', 'gone' => 'Wycofana'];
     $kind = is_string($_GET['rodzaj'] ?? null) && isset($groups[$_GET['rodzaj']]) ? $_GET['rodzaj'] : 'uslugi';
-    $entries = $all[$kind];
-    if ($kind === 'strony') {
-        foreach (FIXED_PAGES as $fixed) {
-            [$baseTitle, $baseIntro] = GROUPS[$fixed] ?? match ($fixed) {
-                'wycena' => ['Zamów wycenę', 'Podaj zakres prac i informacje o obiekcie. Przygotujemy indywidualną ofertę.'],
-                'polityka-prywatnosci' => ['Polityka prywatności', 'Informacja o przetwarzaniu danych w serwisie NOVENTIS PSA.'],
-                'cookies' => ['Informacje o plikach cookie', 'Ustawienia plików niezbędnych i opcjonalnych w serwisie.'],
-                default => [$fixed, ''],
-            };
-            $entries[$fixed] ??= ['title' => $baseTitle, 'intro' => $baseIntro];
-        }
-    }
+    $entries = workflowEntries($kind);
     $slug = is_string($_GET['wpis'] ?? null) && isset($entries[$_GET['wpis']]) ? $_GET['wpis'] : '';
-    $entry = $entries[$slug] ?? [];
+    $current = $entries[$slug] ?? [];
+    $original = $kind === 'strony' ? (fixedPages()[$slug] ?? []) : (defaults()[$kind][$slug] ?? []);
+    $entry = isset($current['_draft']) ? array_replace($original, $current['_draft']) : $current;
     $faq = [];
     foreach ($entry['faq'] ?? [] as $question => $answer) {
         $faq[] = $question . ' | ' . $answer;
     }
+    $photos = mediaList();
+    $entryUrl = $slug ? cmsPath($kind, $slug) : '/';
+    $sample = metadata($entryUrl, $entry + ['title' => '', 'intro' => '']);
 ?>
 <nav class="filters" aria-label="Rodzaje treści">
     <?php foreach ($groups as $key => $label): ?><a href="?rodzaj=<?= h($key) ?>"<?= $key === $kind ? ' aria-current="true"' : '' ?>><?= h($label) ?></a><?php endforeach ?>
@@ -27,17 +22,29 @@
 <div class="editor-grid">
     <nav class="admin-panel entry-list" aria-label="Wpisy w dziale">
         <?php if ($kind !== 'strony'): ?><a href="?rodzaj=<?= h($kind) ?>"<?= !$slug ? ' aria-current="true"' : '' ?>>Dodaj wpis</a><?php endif ?>
-        <?php foreach ($entries as $key => $item): ?><a href="?rodzaj=<?= h($kind) ?>&amp;wpis=<?= h($key) ?>"<?= $key === $slug ? ' aria-current="page"' : '' ?>><?= h($item['title']) ?></a><?php endforeach ?>
+        <?php foreach ($entries as $key => $listed): ?>
+            <a href="?rodzaj=<?= h($kind) ?>&amp;wpis=<?= h($key) ?>"<?= $key === $slug ? ' aria-current="page"' : '' ?>>
+                <?= h(($listed['title'] === $key ? ($listed['_draft']['title'] ?? '') : $listed['title']) ?: $key) ?>
+                <small class="entry-state"><?= h($labels[$listed['_state'] ?? 'published']) ?><?= isset($listed['_draft']) && ($listed['_state'] ?? '') !== 'draft' ? ' · ze szkicem' : '' ?></small>
+            </a>
+        <?php endforeach ?>
     </nav>
     <section class="admin-panel"><h2><?= $slug ? 'Edytuj wpis' : 'Nowy wpis' ?></h2>
     <?php if ($kind === 'strony' && !$slug): ?><p>Wybierz podstronę do edycji.</p><?php else: ?>
-    <form method="post" action="/admin/tresci"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="kind" value="<?= h($kind) ?>">
-        <?php if ($slug): ?><input name="slug" type="hidden" value="<?= h($slug) ?>"><p class="hint">Adres wpisu: <?= h($slug) ?></p><?php else: ?>
+    <form method="post" action="/admin/tresci" data-seo-editor data-origin="<?= h(rtrim(appUrl('/'), '/')) ?>">
+        <input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="kind" value="<?= h($kind) ?>">
+        <?php if ($slug): ?>
+            <input name="slug" type="hidden" value="<?= h($slug) ?>"><input name="existing" type="hidden" value="yes">
+            <div class="admin-actions">
+                <p class="hint"><?= h($entryUrl) ?> · <?= h($labels[$current['_state'] ?? 'published']) ?><?= isset($current['_draft']) ? ' · edytujesz szkic' : '' ?></p>
+                <a class="button button-dark" href="/admin/podglad?rodzaj=<?= h($kind) ?>&amp;wpis=<?= h($slug) ?>">Podgląd zapisanej treści</a>
+            </div>
+        <?php else: ?>
             <label class="field">Adres wpisu<input name="slug" required maxlength="120" pattern="[a-z0-9]+(?:-[a-z0-9]+)*"><small>Małe litery bez znaków diakrytycznych, cyfry i łączniki.</small></label>
         <?php endif ?>
         <label class="field">Tytuł<input name="title" value="<?= h($entry['title'] ?? '') ?>" required maxlength="150"></label>
         <label class="field">Wprowadzenie<textarea name="intro" required maxlength="500"><?= h($entry['intro'] ?? '') ?></textarea></label>
-        <?php if ($kind !== 'strony' || in_array($slug, ['o-nas', 'polityka-prywatnosci', 'cookies'], true)): ?><label class="field">Treść<textarea name="detail" maxlength="14000" rows="8"><?= h($entry['detail'] ?? '') ?></textarea></label><?php endif ?>
+        <label class="field"><span id="editor-body-label">Treść</span><textarea name="detail" aria-labelledby="editor-body-label" aria-describedby="editor-body-help" maxlength="20000" rows="8"><?= h($entry['detail'] ?? '') ?></textarea><small id="editor-body-help">Oddziel akapity pustym wierszem. Nagłówki zaczynaj od ## lub ###, pozycje listy od „- ”. Link wpisz jako [etykieta](/adres).</small></label>
         <?php if ($kind === 'strony' && $slug === 'start'): ?>
             <label class="field">Hasło główne<textarea name="hero_title" maxlength="120"><?= h($entry['hero_title'] ?? "Zarządzaj\nnieruchomością.") ?></textarea></label>
             <label class="field">Wyróżniona część hasła<input name="hero_accent" maxlength="120" value="<?= h($entry['hero_accent'] ?? 'My zajmiemy się resztą.') ?>"></label>
@@ -49,16 +56,45 @@
         <?php if ($kind === 'realizacje'): ?><label class="field"><span id="project-category-label">Kategoria</span><select name="category" aria-labelledby="project-category-label" required>
             <option value="">Wybierz usługę</option><?php foreach ($all['uslugi'] as $key => $service): ?><option value="<?= h($key) ?>"<?= ($entry['category'] ?? '') === $key ? ' selected' : '' ?>><?= h($service['title']) ?></option><?php endforeach ?>
         </select></label><?php endif ?>
-        <?php if ($kind !== 'strony'): ?>
-        <label class="field"><span id="content-image-label">Zdjęcie</span><select name="image" aria-labelledby="content-image-label"><option value="">Domyślne lub bez zdjęcia</option><?php foreach (mediaList() as $photo): ?>
-            <option value="<?= h($photo['id']) ?>"<?= ($entry['image'] ?? '') === $photo['id'] ? ' selected' : '' ?>><?= h($photo['description'] ?: $photo['original_name']) ?></option>
-        <?php endforeach ?></select></label>
-        <label class="field">Opis alternatywny zdjęcia<input name="alt" value="<?= h($entry['alt'] ?? '') ?>" maxlength="255"></label>
+        <?php if ($kind === 'lokalnie'): ?>
+            <label class="field"><span id="location-service-label">Usługa w tej lokalizacji</span><select name="location_service" aria-labelledby="location-service-label">
+                <option value="">Powiązanie domyślne</option><?php foreach ($all['uslugi'] as $key => $service): ?><option value="<?= h($key) ?>"<?= ($entry['location_service'] ?? '') === $key ? ' selected' : '' ?>><?= h($service['title']) ?></option><?php endforeach ?>
+            </select><small>Usługa automatycznie pokaże link z powrotem do opublikowanej strony lokalnej.</small></label>
         <?php endif ?>
+        <?php if ($kind !== 'strony'): ?>
+            <?php cmsMediaSelect('image', 'Zdjęcie', $entry['image'] ?? '', $photos); ?>
+            <label class="field">Opis alternatywny zdjęcia<input name="alt" value="<?= h($entry['alt'] ?? '') ?>" maxlength="255"></label>
+            <label class="choice"><input type="checkbox" name="related_mode" value="manual"<?= isset($entry['related']) ? ' checked' : '' ?>> Ustaw własną listę powiązań</label>
+            <label class="field">Powiązane usługi i lokalizacje<textarea name="related"><?= h(implode("\n", $entry['related'] ?? defaultRelations($kind, $slug, $entry))) ?></textarea><small>Jedna ścieżka /uslugi/… lub /lokalnie/… w wierszu. Bez zaznaczenia CMS dobierze powiązania automatycznie.</small></label>
+        <?php endif ?>
+
+        <h2 class="admin-subhead">SEO i media społecznościowe</h2>
         <label class="field">Tytuł SEO<input name="seo_title" value="<?= h($entry['seo_title'] ?? '') ?>" maxlength="150"></label>
         <label class="field">Opis SEO<textarea name="seo_description" maxlength="320"><?= h($entry['seo_description'] ?? '') ?></textarea></label>
-        <div class="admin-actions"><button class="button button-lime" name="action" value="save">Zapisz i opublikuj</button>
-            <?php if ($slug): ?><button class="button button-dark" name="action" value="delete" formnovalidate><?= isset(defaults()[$kind][$slug]) || $kind === 'strony' ? 'Przywróć treść domyślną' : 'Usuń wpis' ?></button><?php endif ?>
+        <label class="field">Canonical URL<input name="canonical" value="<?= h($entry['canonical'] ?? '') ?>" maxlength="500"><small>Pozostaw puste, aby wskazać adres tej strony.</small></label>
+        <label class="field"><span id="seo-visibility-label">Indeksowanie</span><select name="visibility" aria-labelledby="seo-visibility-label">
+            <option value="index">Index</option><option value="noindex"<?= !empty($entry['noindex']) ? ' selected' : '' ?>>Noindex</option>
+        </select></label>
+        <label class="field">Tytuł do udostępniania<input name="og_title" value="<?= h($entry['og_title'] ?? '') ?>" maxlength="150"></label>
+        <label class="field">Opis do udostępniania<textarea name="og_description" maxlength="320"><?= h($entry['og_description'] ?? '') ?></textarea></label>
+        <?php cmsMediaSelect('og_image', 'Zdjęcie do udostępniania', $entry['og_image'] ?? '', $photos); ?>
+
+        <section class="seo-sample" aria-labelledby="seo-preview-title">
+            <h3 id="seo-preview-title">Podgląd wyniku wyszukiwania Google</h3>
+            <p data-result-url class="seo-sample-url"><?= h($sample['canonical']) ?></p>
+            <p data-result-title class="seo-sample-title"><?= h($entry ? $sample['title'] : 'Tytuł strony') ?></p>
+            <p data-result-description><?= h($sample['description'] ?: 'Opis strony') ?></p>
+            <small>Google może dobrać inny tytuł lub opis do zapytania.</small>
+        </section>
+
+        <div class="admin-actions">
+            <button class="button button-lime" name="action" value="save">Zapisz i opublikuj</button>
+            <button class="button button-dark" name="action" value="draft" formnovalidate>Zapisz szkic</button>
+            <?php if (isset($current['_draft'])): ?><button class="button button-dark" name="action" value="discard" formnovalidate>Odrzuć szkic</button><?php endif ?>
+            <?php if ($slug && $kind !== 'strony'): ?>
+                <button class="button button-dark" name="action" value="hide" formnovalidate>Ukryj (404)</button>
+                <button class="button button-dark" name="action" value="gone" formnovalidate>Wycofaj (410)</button>
+            <?php endif ?>
         </div>
     </form><?php endif ?>
     </section>
@@ -85,6 +121,7 @@
     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
     <h2>Dane kontaktowe i rejestrowe</h2><div class="field-grid">
     <?php foreach (settingFields() as $key => $label):
+        if ($key === 'ga4_id'): ?></div><h2 class="admin-subhead">Analityka i Search Console</h2><p class="hint">Wartości środowiskowe mają pierwszeństwo, jeśli są ustawione.</p><div class="field-grid"><?php endif;
         if ($key === 'smtp_host'): ?></div><h2 class="admin-subhead">Powiadomienia SMTP</h2><p class="hint">Hasło ustaw jako SMTP_PASSWORD w konfiguracji serwera. Puste pola używają ustawień z .env.</p><div class="field-grid"><?php endif ?>
         <label class="field"><?= h($label) ?>
         <?php if ($key === 'smtp_mode'): ?>

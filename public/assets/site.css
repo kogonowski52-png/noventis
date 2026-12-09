@@ -738,6 +738,7 @@ button {
 }
 .detail-image {
   width: 100%;
+  aspect-ratio: 3 / 2;
   max-height: 430px;
   object-fit: cover;
   border-radius: 9px;
@@ -1364,4 +1365,112 @@ dialog > a {
 .detail-photos:has(.detail-supplement) .detail-image {
   aspect-ratio: 2 / 1;
   max-height: 255px;
+}
+
+.page-hero-detail {
+  background: linear-gradient(95deg, #121c23, #213037);
+  border-bottom: 3px solid var(--lime);
+}
+.page-hero-detail h1 {
+  max-width: 24ch;
+}
+.preview-strip {
+  background: var(--lime);
+  color: #141d12;
+  padding: 10px var(--gutter);
+  font-weight: 800;
+}
+.preview-strip a {
+  margin-left: 1em;
+  text-decoration: underline;
+}
+.industry-intro,
+.location-card,
+.project-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: start;
+  gap: clamp(24px, 5vw, 72px);
+}
+.industry-intro {
+  margin-bottom: 32px;
+}
+.industry-scope,
+.related-pages ul {
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
+  list-style: none;
+}
+.industry-scope li,
+.related-pages li a {
+  background: #e4e9e9;
+  border-left: 3px solid #6f9200;
+  padding: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.related-pages li a {
+  justify-content: space-between;
+  font-weight: 800;
+}
+.related-pages li a:hover {
+  background: #e6f4cc;
+}
+.location-card {
+  background: #1c292e;
+  color: white;
+  padding: clamp(20px, 4vw, 52px);
+  border-radius: 8px;
+}
+.location-card p {
+  color: #e0e8e8;
+}
+.article-content {
+  margin: 25px auto 0;
+}
+.article-layout > .detail-image {
+  display: block;
+  width: min(100%, 960px);
+  margin-inline: auto;
+}
+.project-category {
+  display: inline-flex;
+  gap: 8px;
+  color: #355000;
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+.listing-intro {
+  margin-bottom: 24px;
+}
+@media (max-width: 760px) {
+  .industry-intro,
+  .location-card,
+  .project-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prose .button {
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .breadcrumb {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    align-items: baseline;
+  }
+  .breadcrumb a,
+  .breadcrumb [aria-current] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .breadcrumb a {
+    flex-shrink: 0;
+    max-width: 33%;
+  }
 }

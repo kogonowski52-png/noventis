@@ -61,6 +61,8 @@ const readPreference = () => {
   }
 };
 let tracking = false;
+let analyticsLoaded = false;
+let leadRecorded = false;
 
 function track(event, parameters = {}) {
   if (tracking) window.gtag("event", event, parameters);
@@ -74,29 +76,59 @@ function enableAnalytics() {
   window.gtag = function () {
     window.dataLayer.push(arguments);
   };
-  window.gtag("js", new Date());
-  window.gtag("config", analyticsId, {
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
+  window.gtag("consent", "update", {
+    analytics_storage: "granted",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
   });
-  const script = document.createElement("script");
-  script.src =
-    "https://www.googletagmanager.com/gtag/js?id=" +
-    encodeURIComponent(analyticsId);
-  script.async = true;
-  document.head.append(script);
-  if (document.querySelector("[data-inquiry-sent]")) track("generate_lead");
+  if (!analyticsLoaded) {
+    analyticsLoaded = true;
+    window.gtag("js", new Date());
+    window.gtag("config", analyticsId, {
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+    });
+    const script = document.createElement("script");
+    script.src =
+      "https://www.googletagmanager.com/gtag/js?id=" +
+      encodeURIComponent(analyticsId);
+    script.async = true;
+    document.head.append(script);
+  }
+  if (!leadRecorded && document.querySelector("[data-inquiry-sent]")) {
+    track("generate_lead");
+    leadRecorded = true;
+  }
+}
+
+function disableAnalytics() {
+  if (analyticsId) window["ga-disable-" + analyticsId] = true;
+  tracking = false;
+  window.gtag?.("consent", "update", { analytics_storage: "denied" });
+  const hostParts = location.hostname.split(".");
+  const possibleDomains = hostParts.map((_, index) =>
+    hostParts.slice(index).join("."),
+  );
+  document.cookie
+    .split(";")
+    .map((cookie) => cookie.split("=")[0].trim())
+    .filter((name) => /^_ga(?:_|$)/.test(name))
+    .forEach((name) => {
+      document.cookie = name + "=; Max-Age=0; path=/";
+      possibleDomains.forEach((domain) => {
+        document.cookie = name + "=; Max-Age=0; path=/; domain=" + domain;
+      });
+    });
 }
 
 if (readPreference() === "yes") enableAnalytics();
 if (analyticsId && readPreference() === null) cookieDialog?.showModal();
 
-document
-  .querySelectorAll("[data-cookie-open]")
-  .forEach((button) =>
-    button.addEventListener("click", () => cookieDialog.showModal()),
-  );
-document.querySelectorAll("[data-cookie]").forEach((button) =>
+document.querySelectorAll("[data-cookie-open]").forEach((button) => {
+  button.addEventListener("click", () => cookieDialog.showModal());
+});
+document.querySelectorAll("[data-cookie]").forEach((button) => {
   button.addEventListener("click", () => {
     const preference = button.dataset.cookie;
     try {
@@ -104,24 +136,15 @@ document.querySelectorAll("[data-cookie]").forEach((button) =>
     } catch {
       /* blocked storage */
     }
-    if (preference === "yes") {
-      enableAnalytics();
-    } else {
-      window["ga-disable-" + analyticsId] = true;
-      tracking = false;
-      document.cookie
-        .split(";")
-        .map((cookie) => cookie.split("=")[0].trim())
-        .filter((name) => /^_ga(?:_|$)/.test(name))
-        .forEach((name) => {
-          document.cookie = name + "=; Max-Age=0; path=/";
-          document.cookie =
-            name + "=; Max-Age=0; path=/; domain=" + location.hostname;
-        });
-    }
+    if (preference === "yes") enableAnalytics();
+    else disableAnalytics();
     cookieDialog.close();
-  }),
-);
+  });
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === preferenceKey && event.newValue !== "yes")
+    disableAnalytics();
+});
 document.querySelectorAll("[data-contact]").forEach((anchor) =>
   anchor.addEventListener("click", () => {
     track("contact_click", { method: anchor.dataset.contact });

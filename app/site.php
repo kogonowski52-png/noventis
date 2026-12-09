@@ -13,73 +13,53 @@ const GROUPS = [
     'aktualnosci' => ['Aktualności i poradniki', 'Informacje i praktyczne materiały dla osób, które zarządzają nieruchomościami.'],
 ];
 
-function site(string $path): void
+function site(string $path, ?array $previewItem = null): void
 {
-    $items = catalogue();
     if ($path === '/robots.txt') {
         header('Content-Type: text/plain; charset=utf-8');
         echo "User-agent: *\nDisallow: /admin\nDisallow: /zapytanie\nSitemap: " . appUrl('/sitemap.xml') . "\n";
         return;
     }
     if ($path === '/sitemap.xml') {
-        $paths = ['/', '/o-nas', '/kontakt', '/wycena', '/polityka-prywatnosci', '/cookies'];
-        foreach (array_keys(GROUPS) as $group) {
-            $paths[] = '/' . $group;
-            foreach (array_keys($items[$group]) as $slug) {
-                $paths[] = '/' . $group . '/' . $slug;
-            }
-        }
-        header('Content-Type: application/xml; charset=utf-8');
-        echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-        foreach ($paths as $url) {
-            echo '<url><loc>' . h(appUrl($url)) . '</loc></url>';
-        }
-        echo '</urlset>';
+        sitemap();
         return;
     }
+    $preview = $previewItem !== null;
+    $items = catalogue();
     [$group, $slug] = array_pad(explode('/', ltrim($path, '/'), 2), 2, null);
-    $mode = 'missing';
-    $item = [];
+    $mode = $path === '/' ? 'home' : $group;
+    $item = $previewItem ?? publicRoutes()[$path] ?? null;
     $breadcrumb = ['/' => 'Strona główna'];
-    if ($path === '/') {
-        $mode = 'home';
-        $item = $items['strony']['start'];
+    if ($item === null) {
+        $mode = 'missing';
+        $gone = (workflowStates()[$group][$slug] ?? '') === 'gone';
+        http_response_code($gone ? 410 : 404);
+        $item = $gone
+            ? ['title' => 'Strona została wycofana', 'intro' => 'Ten adres nie jest już dostępny. Sprawdź aktualną ofertę NOVENTIS.']
+            : ['title' => 'Nie znaleziono strony', 'intro' => 'Sprawdź adres lub wróć na stronę główną.'];
     } elseif (isset(GROUPS[$group])) {
-        if ($slug === null) {
-            $mode = 'listing';
-            [$title, $intro] = GROUPS[$group];
-            $item = array_replace(compact('title', 'intro'), $items['strony'][$group] ?? []);
-        } elseif (isset($items[$group][$slug])) {
-            $mode = 'detail';
-            $item = $items[$group][$slug];
-            $breadcrumb['/' . $group] = GROUPS[$group][0];
+        $mode = $slug === null ? 'listing' : 'detail';
+        if ($slug !== null) {
+            $breadcrumb['/' . $group] = $items['strony'][$group]['title'];
         }
-    } elseif ($slug === null && isset($items['strony'][$group]) && in_array($group, ['kontakt', 'o-nas'], true)) {
-        $mode = $group;
-        $item = $items['strony'][$group];
-    } elseif (in_array($path, ['/wycena', '/polityka-prywatnosci', '/cookies'], true)) {
-        $mode = $group;
-        [$title, $intro] = match ($mode) {
-            'wycena' => isset($_GET['rozmowa']) ? ['Zamów rozmowę', 'Zostaw dane kontaktowe i opisz, czego dotyczy rozmowa.'] : ['Zamów wycenę', 'Podaj zakres prac i informacje o obiekcie. Przygotujemy indywidualną ofertę.'],
-            'polityka-prywatnosci' => ['Polityka prywatności', 'Informacja o przetwarzaniu danych w serwisie NOVENTIS PSA.'],
-            'cookies' => ['Informacje o plikach cookie', 'Ustawienia plików niezbędnych i opcjonalnych w serwisie.'],
-        };
-        $item = array_replace(compact('title', 'intro'), $items['strony'][$group] ?? []);
     }
-    if ($mode === 'missing') {
-        http_response_code(404);
-        $item = ['title' => 'Nie znaleziono strony', 'intro' => 'Sprawdź adres lub wróć na stronę główną.'];
+    if ($mode === 'wycena' && isset($_GET['rozmowa']) && !$preview) {
+        $item['title'] = 'Zamów rozmowę';
+        $item['intro'] = 'Zostaw dane kontaktowe i opisz, czego dotyczy rozmowa.';
     }
-    $hasForm = in_array($mode, ['kontakt', 'wycena'], true)
-        || ($mode === 'detail' && in_array($group, ['uslugi', 'dla-kogo', 'lokalnie'], true));
+    $hasForm = !$preview && (in_array($mode, ['kontakt', 'wycena'], true)
+        || ($mode === 'detail' && in_array($group, ['uslugi', 'dla-kogo', 'lokalnie'], true)));
     if ($hasForm) {
-        sessionStart();
         csrf();
     }
     $title = $item['title'];
-    $description = $item['seo_description'] ?? $item['intro'];
-    $metaTitle = $item['seo_title'] ?? ($title . ' | NOVENTIS PSA');
+    $meta = metadata($path, $item);
+    if ($preview || $mode === 'missing' || !$meta['index']) {
+        $meta['index'] = false;
+        header('X-Robots-Tag: noindex' . ($preview ? ', nofollow' : ''));
+    }
     $schema = structuredData($path, $group, $mode, $item, $breadcrumb);
+    $related = $mode === 'detail' ? relatedPages($group, $slug, $item, $items) : [];
     require ROOT . '/views/site.php';
 }
 
@@ -100,7 +80,13 @@ function structuredData(string $path, string $group, string $mode, array $item, 
             $business[$property] = $company[$setting];
         }
     }
-    $graph = [$organization, $business];
+    if ($mode === 'missing') {
+        return ['@context' => 'https://schema.org', '@graph' => []];
+    }
+    $meta = metadata($path, $item);
+    $page = ['@type' => 'WebPage', '@id' => $meta['canonical'] . '#strona', 'url' => $meta['canonical'],
+        'name' => $meta['title'], 'description' => $meta['description'], 'inLanguage' => 'pl-PL'];
+    $graph = [$organization, $business, $page];
     if ($mode !== 'home' && $mode !== 'missing') {
         $trail = [];
         foreach ($breadcrumb + [$path => $item['title']] as $url => $label) {
@@ -112,7 +98,20 @@ function structuredData(string $path, string $group, string $mode, array $item, 
         $graph[] = ['@type' => 'Service', 'name' => $item['title'], 'description' => $item['intro'], 'url' => appUrl($path),
             'provider' => ['@id' => $business['@id']]];
     }
-    if (!empty($item['faq'])) {
+    if ($mode === 'detail' && in_array($group, ['aktualnosci', 'realizacje'], true)) {
+        $type = $group === 'aktualnosci' ? 'Article' : 'CreativeWork';
+        $entry = ['@type' => $type, 'headline' => $item['title'], 'description' => $item['intro'],
+            'mainEntityOfPage' => ['@id' => $page['@id']], 'publisher' => ['@id' => $organization['@id']],
+            'inLanguage' => 'pl-PL'];
+        if (!empty($item['image']) || !empty($item['og_image'])) {
+            $entry['image'] = $meta['image'];
+        }
+        if (!empty($item['_updated'])) {
+            $entry['dateModified'] = $item['_updated'];
+        }
+        $graph[] = $entry;
+    }
+    if ($mode === 'detail' && !empty($item['faq'])) {
         $questions = [];
         foreach ($item['faq'] as $question => $answer) {
             $questions[] = ['@type' => 'Question', 'name' => $question, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $answer]];

@@ -34,7 +34,7 @@
         $lines = [['Utrzymanie', 'czystości'], ['Ogrodzenia', 'i bramy'], ['Monitoring', 'i bezpieczeństwo'], ['Utrzymanie', 'terenów zielonych'], ['Prace techniczne', 'i remontowe']];
         $index = 0;
         foreach (array_slice($items['uslugi'], 0, 5, true) as $slug => $item):
-            $parts = $lines[$index++];
+            $parts = $lines[$index++] ?? [$item['title'], ''];
             $customTitle = implode(' ', $parts) !== $item['title'];
         ?>
             <a class="service-card" href="/uslugi/<?= h($slug) ?>">
@@ -53,10 +53,10 @@
 </div></section>
 <section class="home-audience" aria-labelledby="audience-title"><div class="wrap audience-grid">
     <div class="section-copy"><h2 id="audience-title">Dla kogo działamy?</h2><p>Wspieramy zarządców, instytucje i przedsiębiorstwa w codziennym funkcjonowaniu ich obiektów.</p></div>
-    <?php foreach (['spoldzielnie-mieszkaniowe' => ['Spółdzielnie', 'mieszkaniowe'], 'wspolnoty-mieszkaniowe' => ['Wspólnoty', 'mieszkaniowe'], 'przedsiebiorstwa-i-zaklady' => ['Przedsiębiorstwa', 'i zakłady'], 'instytucje-publiczne' => ['Instytucje', 'publiczne']] as $slug => $parts): $item = $items['dla-kogo'][$slug]; ?>
+    <?php foreach (['spoldzielnie-mieszkaniowe' => ['Spółdzielnie', 'mieszkaniowe'], 'wspolnoty-mieszkaniowe' => ['Wspólnoty', 'mieszkaniowe'], 'przedsiebiorstwa-i-zaklady' => ['Przedsiębiorstwa', 'i zakłady'], 'instytucje-publiczne' => ['Instytucje', 'publiczne']] as $slug => $parts): if (!isset($items['dla-kogo'][$slug])) continue; $item = $items['dla-kogo'][$slug]; ?>
     <a class="audience-card" href="/dla-kogo/<?= h($slug) ?>">
         <img src="<?= h(imageUrl($item['image'] ?? null)) ?>" alt="" width="504" height="333" loading="lazy" decoding="async">
-        <span class="card-content"><?= icon($item['icon'], 28) ?><strong><?= implode(' ', $parts) === $item['title'] ? h($parts[0]) . '<br>' . h($parts[1]) : h($item['title']) ?></strong></span>
+        <span class="card-content"><?= icon($item['icon'] ?? 'building', 28) ?><strong><?= implode(' ', $parts) === $item['title'] ? h($parts[0]) . '<br>' . h($parts[1]) : h($item['title']) ?></strong></span>
         <span class="card-arrow"><?= icon('arrow', 16) ?></span>
     </a>
     <?php endforeach ?>

@@ -95,21 +95,36 @@ function localDefaults(): array
     }, $pages);
 }
 
-function catalogue(): array
+function catalogue(bool $publicOnly = true): array
 {
     static $items;
-    if ($items !== null) {
-        return $items;
-    }
-    $items = defaults();
-    if (config('DB_DSN') !== '') {
-        foreach (query('SELECT kind, slug, payload FROM content') as $row) {
-            $kind = $row['kind'];
-            $slug = $row['slug'];
-            $items[$kind][$slug] = array_replace($items[$kind][$slug] ?? [], json_decode($row['payload'], true, flags: JSON_THROW_ON_ERROR));
+    if ($items === null) {
+        $items = defaults();
+        $items['strony'] = fixedPages();
+        if (config('DB_DSN') !== '') {
+            foreach (query('SELECT kind, slug, payload, UNIX_TIMESTAMP(updated_at) AS modified FROM content') as $row) {
+                $kind = $row['kind'];
+                $slug = $row['slug'];
+                $items[$kind][$slug] = array_replace(
+                    $items[$kind][$slug] ?? [],
+                    json_decode($row['payload'], true, flags: JSON_THROW_ON_ERROR),
+                    ['_updated' => gmdate('Y-m-d\TH:i:s\Z', (int) $row['modified'])]
+                );
+            }
         }
     }
-    return $items;
+    if (!$publicOnly) {
+        return $items;
+    }
+    $visible = $items;
+    foreach (workflowStates() as $kind => $states) {
+        foreach ($states as $slug => $state) {
+            if ($state !== 'published') {
+                unset($visible[$kind][$slug]);
+            }
+        }
+    }
+    return $visible;
 }
 
 function settings(): array
