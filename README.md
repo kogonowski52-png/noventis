@@ -1,10 +1,10 @@
-# NOVENTIS PSA
+# NOVENTIS24 — NOVENTIS PSA
 
 Polskojęzyczny serwis usługowy, formularz wyceny i panel administracyjny. Strona działa w PHP i renderuje HTML na serwerze. JavaScript obsługuje nawigację, ustawienia analityki i pomiar zdarzeń. Node.js jest potrzebny wyłącznie do uruchomienia dołączonych testów przeglądarkowych.
 
 ## Wdrożenie na hostingu
 
-Rozszerzoną [instrukcję instalatora i checklistę uruchomienia indeksowania](docs/WDROZENIE.md) znajdziesz w dokumentacji wdrożeniowej. Domyślne `APP_INDEXING=disabled` blokuje indeksowanie do czasu zakończenia checklisty.
+Paczka produkcyjna zawiera `vendor/` i instalator graficzny pod `/instalacja`. Instrukcja [wdrożenia przez FTP i panel hostingu](docs/WDROZENIE.md) obejmuje także aktualizację, kopie zapasowe i checklistę indeksowania. [Materiały do Google](docs/GOOGLE.md) opisują Profil Firmy, Search Console i GA4. Domyślne `APP_INDEXING=disabled` blokuje indeksowanie do czasu zakończenia checklisty.
 
 1. Wybierz PHP 8.3 lub nowsze oraz MySQL 8 lub MariaDB 10.11 lub nowszą. Potrzebne rozszerzenia PHP to `pdo_mysql`, `fileinfo`, `mbstring`, `openssl` i `gd` z obsługą JPG, PNG i WebP. Włącz HTTPS dla domeny.
 2. Ustaw katalog `public/` jako jedyny katalog publiczny domeny. Na Apache włącz `mod_rewrite` i obsługę reguł z `public/.htaccess`. Jeśli hosting wymusza nazwę `public_html`, poproś operatora o przypisanie domeny do `public/` lub odtwórz strukturę tak, by wyłącznie jej zawartość znajdowała się w katalogu domeny. Sprawdź reguły przekierowań u operatora, jeśli serwer ignoruje `.htaccess`.
@@ -93,6 +93,14 @@ Identyfikator strumienia GA4 można także wpisać w panelu **Ustawienia**. Stro
 
 Po przygotowaniu odrębnej bazy i konta uruchom `NODE_PATH=/tmp/noventis-test/node_modules node tests/cms-seo.cjs`. Flaga `--crawl` ogranicza test do odczytu tras i metadanych z wyłączonym JavaScript. Pełny test wykonuje publikacje oraz zapisy w panelu i bazie. Ustaw `APP_URL` i `TEST_URL` na ten sam adres testowy.
 
+
+### Test zapytania instytucji
+
+Na odrębnej bazie, po ustawieniu `TEST_URL` i danych konta testowego, uruchom
+`NODE_PATH=/tmp/noventis-test/node_modules node tests/institution.cjs`. Test
+sprawdza walidację, zapis numeru i terminu postępowania, prywatne pobranie
+dokumentu z panelu oraz eksport CSV. Potwierdzenia pozostają w lokalnej
+kolejce, jeśli nie skonfigurujesz SMTP.
 
 ### Audyt wydania
 

@@ -1,28 +1,67 @@
 # Wdrożenie NOVENTIS na hostingu PHP
 
-## Instalacja albo aktualizacja
+## Instalacja przez FTP i panel hostingu
 
-1. Wybierz PHP 8.3 lub nowsze z `pdo_mysql`, `fileinfo`, `mbstring`, `openssl` i GD z WebP. Utwórz bazę MySQL 8 lub MariaDB 10.11+ z kodowaniem `utf8mb4` i przypisz do niej osobnego użytkownika. Przy aktualizacji zachowaj kopię bazy i `storage/private/`.
-2. Rozpakuj paczkę do katalogu projektu. Wskaż **`public/` jako document root** domeny. Na Apache potrzebna jest obsługa `.htaccess`, w tym `mod_rewrite` i możliwość nadpisania reguł dostępu. Wszystkie pliki konfiguracyjne, migracje, skrypty i prywatne załączniki pozostają nad katalogiem publicznym. Jeśli panel hostingu wymusza własny katalog WWW, poproś operatora o przypisanie domeny do `public/`. Włącz certyfikat TLS i przekierowanie HTTP na HTTPS w panelu hostingu.
-3. Uruchom `php bin/install.php --init` z katalogu projektu. Instalator utworzy `.env` z losowym `APP_KEY`. Gdy taki plik już istnieje, polecenie odmówi nadpisania. Ustaw `APP_URL` na pełny docelowy adres HTTPS, `DB_DSN`, `DB_USER` i `DB_PASSWORD`. Zmienne środowiskowe ustawione na serwerze mają pierwszeństwo. Na początku pozostaw `APP_INDEXING=disabled`. Ustaw `APP_ENV=staging` na środowisku testowym i `APP_ENV=production` na domenie docelowej.
-4. Nadaj procesowi PHP prawo zapisu w `storage/`. Dla PHP-FPM dostępne są limity w `public/.user.ini`. Gdy hosting stosuje inny tryb, ustaw `upload_max_filesize=8M`, `post_max_size=35M`, `max_file_uploads=12` i co najmniej 192 MB pamięci. Rozsądny limit czasu wykonywania dla żądania z kilkoma plikami zależy od konfiguracji opcjonalnego skanera.
-5. Uruchom `php bin/install.php --check`. Następnie utwórz konto administratora i wykonaj migracje jednym poleceniem. Paczka zawiera produkcyjny katalog `vendor/`. Jeśli wdrażasz bez paczki, uruchom wcześniej `composer install --no-dev --optimize-autoloader`.
+1. Wybierz PHP 8.3 lub 8.4 z rozszerzeniami `pdo_mysql`, `fileinfo`, `mbstring`,
+   `openssl` i GD z WebP. W panelu hostingu utwórz nową bazę MySQL 8.0+ lub MariaDB
+   10.11+ z InnoDB i `utf8mb4`. Przypisz do niej osobnego użytkownika i zapisz
+   dane połączenia w menedżerze haseł.
+2. Rozpakuj paczkę produkcyjną lokalnie i prześlij pliki przez SFTP lub FTPS,
+   w tym ukryte `.htaccess`, `.user.ini` i dołączony katalog `vendor/`. Wskaż
+   **`public/` jako jedyny katalog WWW** dla domeny `noventis24.pl`. Reszta
+   projektu, w tym `storage/`, ma pozostawać ponad katalogiem WWW. Na Apache
+   włącz obsługę reguł `.htaccess` i moduł `mod_rewrite`. Jeśli katalog WWW jest
+   sztywny, poproś operatora o przypisanie domeny do katalogu `public/`.
+3. Włącz certyfikat SSL i przekierowanie HTTP na HTTPS w panelu. Proces PHP
+   potrzebuje zapisu w `storage/`. Limity PHP to co najmniej
+   `upload_max_filesize=8M`, `post_max_size=35M`, `max_file_uploads=4`;
+   zalecane 192 MB pamięci. Paczka zawiera limity przesyłania dla PHP-FPM
+   w `public/.user.ini`. Dopasuj limit żądania również w panelu hostingu.
+4. Wygeneruj w menedżerze haseł losowy klucz o długości od 32 do 128 znaków.
+   Zapisz klucz bez komentarzy w pliku `storage/install.key` poza katalogiem
+   WWW. Wejdź na `https://noventis24.pl/instalacja`. Wpisz klucz i dane połączenia,
+   kliknij **Sprawdź hosting**, a potem ponownie wpisz dane poufne i dodaj
+   e-mail oraz hasło pierwszego administratora. Kliknij **Zainstaluj**.
+5. Otwórz `/admin`. Instalator zapisuje ustawienia w prywatnym
+   `storage/install-config.json`, usuwa klucz i przestaje odpowiadać. Jeżeli
+   operator zablokował usuwanie pliku, usuń `storage/install.key` w panelu.
+   Zachowaj plik konfiguracji podczas wymiany plików. Ustawienia zapisane
+   przez serwer w zmiennych środowiskowych mają pierwszeństwo.
+6. Sprawdź formularze, prywatne załączniki oraz pocztę przed włączeniem
+   indeksowania. W panelu można uzupełnić potwierdzone dane kontaktowe i
+   rejestrowe. Zweryfikuj tekst polityki prywatności i podaj rzeczywistych
+   dostawców oraz stosowane okresy przechowywania.
 
-```bash
-read -rsp 'Hasło administratora: ' noventis_install_password
-printf '\n'
-printf '%s\n' "$noventis_install_password" | php bin/install.php --install administrator@example.pl
-unset noventis_install_password
-```
+PHP, MySQL i zwykły CRON wystarczają do działania aplikacji. Paczka zawiera
+zależności wymagane na produkcji. Testy przeglądarkowe uruchamia się odrębnie
+na maszynie deweloperskiej.
 
-Instalator zapisuje wykonane migracje, daje się uruchomić ponownie i zachowuje hasło istniejącego konta. Hasło można później zmienić przez `php bin/admin-user.php adres-email`, także przekazując je przez standardowe wejście. Jeśli hosting nie udostępnia powłoki ani zadania PHP, zleć operatorowi wykonanie polecenia. Na świeżej bazie można zaimportować pliki SQL z `migrations/` w kolejności numerów, a skrypt do tworzenia konta uruchomić przez obsługiwane przez hosting zadanie PHP.
+## Aktualizacja bez utraty danych
 
-6. Zaloguj się do `/admin`. Wpisz zatwierdzone dane kontaktowe i rejestrowe. Zweryfikuj treść polityki prywatności, terminy przechowywania zgłoszeń i rzeczywistych dostawców. Na kopii środowiska sprawdź odtwarzanie bazy wraz z katalogiem prywatnych plików.
-7. Jeśli hosting udostępnia aktualizowany skaner ClamAV, ustaw `UPLOAD_SCANNER=/pełna/ścieżka/do/clamscan`. Włącz go po sprawdzeniu działania pod użytkownikiem PHP. Tylko kod 0 skanera akceptuje plik. Kod 1 odrzuca plik, pozostałe kody lub niedostępność blokują dodawanie załączników i nadal pozwalają wysłać zapytanie tekstowe. Aplikacja sprawdza typ i rozmiar, rekonstruuje zdjęcia jako WebP, ogranicza aktywne elementy PDF oraz wymusza pobranie dokumentów z uwierzytelnionego panelu. Procedury ochrony przed złośliwymi dokumentami ustal także dla stanowisk, na których dokumenty będą otwierane.
+1. W panelu hostingu wyeksportuj bazę do pliku SQL. Pobierz całą prywatną
+   konfigurację i `storage/`, włącznie z załącznikami. Przechowuj kopie poza
+   katalogiem WWW i ogranicz dostęp.
+2. Na odizolowanej kopii przetestuj import bazy i odtworzenie katalogu
+   `storage/`. Sprawdź logowanie i pobranie załącznika z istniejącego zapytania.
+3. Prześlij zawartość paczki aktualizacyjnej, zachowując istniejące `.env`,
+   `storage/install-config.json` i wszystkie prywatne pliki. W panelu wybierz
+   **Ustawienia → Aktualizacja bazy danych**, potwierdź kopię i uruchom migracje.
+   Jeżeli masz dostęp do CLI przez panel, możesz wykonać `php bin/migrate.php`.
+   Migracje zachowują opublikowane wpisy CMS, kontakty i konta.
+4. Sprawdź kluczowe strony, logowanie i wysłanie kontrolnego zgłoszenia. Przy
+   odtwarzaniu przywróć razem pliki aplikacji z odpowiedniej wersji, kopię SQL
+   i odpowiadający jej katalog danych.
+
+Instalacja z CLI pozostaje dostępna przez `php bin/install.php --init`,
+`php bin/install.php --check` i `php bin/install.php --install adres-email`.
+Hasło administratora przekaż wyłącznie na standardowym wejściu. Przy
+konfiguracji używającej `.env` zachowaj istniejący klucz `APP_KEY`.
 
 ## Poczta SMTP
 
-Ustaw pola w panelu lub w `.env`. Hasło pozostaje w konfiguracji serwera. Przykład kluczy:
+Ustaw pola w panelu lub w `.env`. Hasło ustaw jako prywatną zmienną środowiskową `SMTP_PASSWORD` w panelu hostingu
+lub dodaj klucz `"SMTP_PASSWORD"` do prywatnego `storage/install-config.json`.
+Instalacje używające `.env` mogą zapisać tam ten sam klucz. Przykład:
 
 ```dotenv
 SMTP_HOST=smtp.twoj-dostawca.example
@@ -31,10 +70,15 @@ SMTP_MODE=tls
 SMTP_USER=powiadomienia@twoja-domena.example
 SMTP_PASSWORD=
 SMTP_FROM=powiadomienia@twoja-domena.example
-SMTP_TO=kontakt@twoja-domena.example
+SMTP_TO=biuro@noventis24.pl
 ```
 
-Wybierz STARTTLS (`tls`, zwykle 587) lub SMTPS (`smtps`, zwykle 465) zgodnie z dostawcą. W DNS skonfiguruj rekordy SPF, DKIM i DMARC zgodnie z jego zaleceniami. Ustaw cron, np. co minutę, z pełnymi ścieżkami do właściwego PHP i `bin/mail-queue.php`. Złóż kontrolne zapytanie i sprawdź w panelu jego zapis, a w skrzynce dostarczenie powiadomienia. Kolejka ponawia nieudane próby. Szyfrowanie i weryfikacja certyfikatu pozostają aktywne.
+Wybierz STARTTLS (`tls`, zwykle 587) lub SMTPS (`smtps`, zwykle 465) zgodnie z dostawcą. Przed włączeniem poczty sprawdź zapisane ustawienia przyciskiem w panelu.
+W DNS wpisz SPF podany przez dostawcę i opublikuj klucz publiczny DKIM pod jego
+selektorem. Dla tej domeny utrzymuj jeden rekord SPF. Opublikuj DMARC pod
+`_dmarc.noventis24.pl` zgodnie z uzgodnioną polityką, zacznij od monitoringu
+raportów przy zmianie dostawcy i zaostrz politykę po potwierdzeniu zgodności SPF
+lub DKIM z domeną nadawcy. Ustaw cron, np. co minutę, z pełnymi ścieżkami do właściwego PHP i `bin/mail-queue.php`. Złóż kontrolne zapytanie i sprawdź w panelu jego zapis, a w obu skrzynkach dostarczenie powiadomienia i potwierdzenia. Ostatnie błędy są widoczne w ustawieniach panelu. Kolejka ponawia nieudane próby. Szyfrowanie i weryfikacja certyfikatu pozostają aktywne.
 
 ## Checklista włączenia indeksowania
 
@@ -47,4 +91,4 @@ Wybierz STARTTLS (`tls`, zwykle 587) lub SMTPS (`smtps`, zwykle 465) zgodnie z d
 - [ ] Ustaw `APP_ENV=production` i `APP_INDEXING=enabled`. Sprawdź nagłówki strony głównej i podstrony noindex, zawartość `robots.txt` oraz mapę witryny. Canonical i mapa mają wskazywać produkcyjny host HTTPS.
 - [ ] Zweryfikuj domenę w Google Search Console przez DNS lub prefiks URL przez metatag. Wyślij `sitemap.xml`, sprawdź na żywo najważniejsze adresy i opcjonalnie poproś o ich zindeksowanie. Monitoruj raport indeksowania. Mapę i zwykłe strony usługowe obsługuje Search Console bez Google Indexing API.
 
-Aby wstrzymać indeksowanie przed publikacją, ustaw `APP_INDEXING=disabled`. Jeśli publiczne adresy zostały już wcześniej zindeksowane, usuń je z wyników przez odpowiednio dostępny noindex, 410 lub narzędzie usuwania w Search Console. Sama blokada w `robots.txt` nie usuwa już zindeksowanego adresu.
+W konfiguracji JSON zmień wartość klucza `APP_INDEXING` na `"enabled"` dopiero po przejściu checklisty. Aby wstrzymać indeksowanie przed publikacją, ustaw `APP_INDEXING=disabled`. Jeśli publiczne adresy zostały już wcześniej zindeksowane, usuń je z wyników przez odpowiednio dostępny noindex, 410 lub narzędzie usuwania w Search Console. Sama blokada w `robots.txt` nie usuwa już zindeksowanego adresu.
