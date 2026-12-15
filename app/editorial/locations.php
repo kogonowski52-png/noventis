@@ -128,3 +128,30 @@ TEXT,
         'related' => ['/uslugi/utrzymanie-czystosci', '/dla-kogo/magazyny-i-logistyka', '/uslugi/ogrodzenia-i-bramy'],
     ],
 ];
+
+$locations += [
+    'brukarstwo-lomza' => [
+        'title' => 'Usługi brukarskie w Łomży', 'image' => 'paving',
+        'intro' => 'Układanie kostki brukowej w Łomży na podjazdach, chodnikach i placach przy obiektach.',
+        'detail' => "## Podjazd i dojścia przy użytkowanym budynku\n\nJeśli nieruchomość ma tylko jeden wjazd, wskaż, w jakich godzinach musi pozostać przejezdny. Przy przebudowie dojść podaj wysokość progów, położenie studzienek oraz odcinki, na których woda zalega po deszczu. Do wyceny oddziel miejsca dla samochodów od powierzchni pieszych i tarasów.\n\nW centrum miasta uwzględnij miejsce na rozładunek i składowanie materiałów. Przy rozbiórce nawierzchni oszacujemy, czy kostkę można wykorzystać ponownie oraz które fragmenty podbudowy wymagają naprawy.",
+        'seo_title' => 'Układanie kostki brukowej Łomża | NOVENTIS24',
+        'seo_description' => 'Brukarstwo w Łomży. Wyceń podjazd, chodnik lub plac z uwzględnieniem progów, odwodnienia i dostępu do nieruchomości.',
+        'location_service' => 'uslugi-brukarskie',
+    ],
+    'brukarstwo-ostroleka' => [
+        'title' => 'Brukarstwo w Ostrołęce', 'image' => 'paving',
+        'intro' => 'Naprawa i układanie nawierzchni brukowych przy domach, firmach i obiektach w Ostrołęce.',
+        'detail' => "## Naprawa parkingu albo nawierzchni przy dostawach\n\nWskaż miejsca zapadnięcia, przewidywane obciążenia i przebieg tras dostaw. Jeśli uszkodzenia wracają przy tej samej krawędzi lub studzience, potrzebna jest ocena przyczyny przed przełożeniem kostki. Zaplanuj odcinki, które można wyłączyć z ruchu bez zamknięcia całego placu.\n\nDo zapytania dołącz obrys odcinków, zdjęcia obrzeży oraz informację, czy wymiana dotyczy także podbudowy. Wspólnie ustalimy kolejność robót i sposób udostępnienia miejsc parkingowych.",
+        'seo_title' => 'Brukarstwo i naprawa kostki Ostrołęka | NOVENTIS24',
+        'seo_description' => 'Układanie i naprawa kostki w Ostrołęce. Zaplanuj podbudowę, obciążenie oraz dostęp do parkingu i miejsc dostaw.',
+        'location_service' => 'uslugi-brukarskie',
+    ],
+    'sprzatanie-zambrow' => [
+        'title' => 'Sprzątanie w Zambrowie', 'image' => 'clean',
+        'intro' => 'Sprzątanie biur, placówek oświatowych, budynków mieszkalnych i zaplecza firm w Zambrowie.',
+        'detail' => "## Stałe sprzątanie na jednym lub kilku adresach\n\nPrzy kilku punktach w Zambrowie zbierz osobno metraże, dni dostępu i listy czynności. W placówkach z zajęciami popołudniowymi wskaż dostępność sal i sposób wydawania kluczy. Dla zaplecza działalności rozdziel strefy, w których obowiązują odrębne wymagania dotyczące posadzki lub środków czystości.\n\nStałe wizyty wycenimy według harmonogramu. Mycie okien, porządki po remoncie i pracę w dniach bez zajęć można ująć w osobnych pozycjach.",
+        'seo_title' => 'Firma sprzątająca Zambrów | NOVENTIS24',
+        'seo_description' => 'Sprzątanie biur, szkół, budynków mieszkalnych i zaplecza firm w Zambrowie. Porównaj ofertę cykliczną i prace okresowe.',
+        'location_service' => 'utrzymanie-czystosci',
+    ],
+];

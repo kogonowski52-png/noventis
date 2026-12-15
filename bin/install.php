@@ -13,6 +13,9 @@ require ROOT . '/app/install.php';
 try {
     switch ($argv[1] ?? '') {
         case '--init':
+            if (is_file(WEB_INSTALL_CONFIG)) {
+                throw new DomainException('Istnieje konfiguracja zapisana przez instalator graficzny.');
+            }
             $template = file_get_contents(ROOT . '/.env.example');
             $body = preg_replace('/^APP_KEY=$/m', 'APP_KEY=' . bin2hex(random_bytes(32)), $template);
             umask(0077);

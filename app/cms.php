@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 const EDITABLE_GROUPS = ['uslugi', 'dla-kogo', 'lokalnie', 'realizacje', 'aktualnosci', 'strony'];
-const FIXED_PAGES = ['start', 'o-nas', 'kontakt', 'uslugi', 'dla-kogo', 'lokalnie', 'realizacje', 'aktualnosci', 'wycena', 'polityka-prywatnosci', 'cookies'];
+const FIXED_PAGES = ['start', 'o-nas', 'kontakt', 'uslugi', 'dla-kogo', 'lokalnie', 'realizacje', 'aktualnosci', 'wycena', 'dla-instytucji', 'polityka-prywatnosci', 'cookies'];
 
 function cmsPath(string $kind, string $slug): string
 {
@@ -16,6 +16,10 @@ function cmsPath(string $kind, string $slug): string
 function fixedPages(): array
 {
     $pages = [
+        'dla-instytucji' => [
+            'Dla instytucji publicznych',
+            'Prześlij zapytanie ofertowe, dokumentację postępowania lub prośbę o oszacowanie wartości zamówienia dla obiektu w Łomży i okolicach.',
+        ],
         'wycena' => ['Zamów wycenę', 'Podaj zakres prac i informacje o obiekcie. Przygotujemy indywidualną ofertę.'],
         'polityka-prywatnosci' => ['Polityka prywatności', 'Informacja o przetwarzaniu danych w serwisie NOVENTIS PSA.'],
         'cookies' => ['Informacje o plikach cookie', 'Ustawienia plików niezbędnych i opcjonalnych w serwisie.'],
@@ -208,6 +212,15 @@ function postedContent(string $kind, string $slug, bool $publish): array
             throw new DomainException('Wybierz kategorię realizacji.');
         }
         $entry['category'] = $category;
+        $city = post('project_city');
+        $date = post('project_date');
+        if (mb_strlen($city) > 100 || !mb_check_encoding($city, 'UTF-8')
+            || ($date !== '' && (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $parts)
+                || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])))) {
+            throw new DomainException('Sprawdź miejscowość i datę realizacji.');
+        }
+        $entry['project_city'] = $city;
+        $entry['project_date'] = $date;
     }
     if ($kind === 'lokalnie' && post('location_service') !== '') {
         $service = post('location_service');
@@ -216,16 +229,30 @@ function postedContent(string $kind, string $slug, bool $publish): array
         }
         $entry['location_service'] = $service;
     }
-    foreach (['image', 'og_image'] as $name) {
+    $photoFields = $kind === 'realizacje' ? ['image', 'og_image', 'before_image', 'after_image'] : ['image', 'og_image'];
+    $images = [];
+    foreach ($photoFields as $name) {
         $id = post($name);
-        if ($id === '') {
-            continue;
+        if ($id !== '') {
+            $entry[$name] = $id;
+            $images[] = $id;
         }
+    }
+    if ($kind === 'realizacje') {
+        $gallery = $_POST['gallery'] ?? [];
+        if (!is_array($gallery) || count($gallery) > 12 || array_filter($gallery, 'is_string') !== $gallery) {
+            throw new DomainException('Wybierz najwyżej 12 zdjęć do galerii.');
+        }
+        $entry['gallery'] = array_values(array_unique($gallery));
+        $images = [...$images, ...$entry['gallery']];
+    }
+    $images = array_unique($images);
+    sort($images);
+    foreach ($images as $id) {
         if (!preg_match('/^[a-f0-9]{32}$/D', $id)
             || !query('SELECT 1 FROM files WHERE id = ? AND lead_id IS NULL FOR UPDATE', [$id])->fetchColumn()) {
             throw new DomainException('Wybierz istniejące zdjęcie z biblioteki.');
         }
-        $entry[$name] = $id;
     }
     if (post('related_mode') === 'manual') {
         $links = lines(post('related'));

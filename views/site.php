@@ -9,7 +9,7 @@
     <?php if (!$preview && $mode !== 'missing'): ?><link rel="canonical" href="<?= h($meta['canonical']) ?>"><?php endif ?>
     <meta property="og:type" content="<?= $group === 'aktualnosci' && $mode === 'detail' ? 'article' : 'website' ?>">
     <meta property="og:locale" content="pl_PL">
-    <meta property="og:site_name" content="NOVENTIS PSA">
+    <meta property="og:site_name" content="<?= h(COMPANY_BRAND) ?>">
     <meta property="og:title" content="<?= h($meta['og_title']) ?>">
     <meta property="og:description" content="<?= h($meta['og_description']) ?>">
     <meta property="og:url" content="<?= h($meta['canonical']) ?>">
@@ -31,8 +31,7 @@
 <?php if ($preview): ?><div class="preview-strip">Podgląd w panelu <a href="/admin/tresci?rodzaj=<?= h($slug === null ? 'strony' : $group) ?>&amp;wpis=<?= h($slug ?? ($path === '/' ? 'start' : $group)) ?>">Wróć do edytora</a></div><?php endif ?>
 <main id="tresc" tabindex="-1">
 <?php if ($mode === 'home'): ?>
-    <?php $homeText = $item['detail'] ?? ''; require ROOT . '/views/home.php'; ?>
-    <?php if ($homeText !== ''): ?><div class="wrap page-section"><div class="prose"><?php renderContent($homeText); ?></div></div><?php endif ?>
+    <?php require ROOT . '/views/home.php'; ?>
 <?php else: ?>
 <section class="page-hero<?= $mode === 'detail' ? ' page-hero-detail' : '' ?>"><div class="wrap">
     <nav class="breadcrumb" aria-label="Ścieżka nawigacji">
@@ -50,11 +49,19 @@
             <?php foreach ($related as $url => $label): ?><li><a href="<?= h($url) ?>"><?= h($label) ?> <?= icon('arrow', 16) ?></a></li><?php endforeach ?>
         </ul></section>
     <?php endif ?>
+<?php elseif ($mode === 'dla-instytucji'): ?>
+    <?php require ROOT . '/views/pages/dla-instytucji.php'; ?>
 <?php elseif ($mode === 'o-nas' || $mode === 'kontakt'): ?>
     <section class="page-section wrap split">
-        <div class="prose"><h2><?= $mode === 'o-nas' ? 'Jak pracujemy' : 'NOVENTIS PSA' ?></h2>
-            <?php if ($mode === 'o-nas'): ?><?php renderContent($item['detail'] ?? ''); ?><a href="/dla-kogo">Sprawdź, dla kogo działamy</a>
-            <?php else: ?><p><?= h(settings()['address'] ?? 'Łomża, Polska') ?></p><div class="contact-list"><?php companyContacts() ?></div><?php renderContent($item['detail'] ?? ''); ?><p><a href="/wycena?rozmowa=1#formularz">Zamów rozmowę</a></p><?php endif ?>
+        <div class="prose"><h2><?= $mode === 'o-nas' ? 'Jak pracujemy' : COMPANY_NAME ?></h2>
+            <?php if ($mode === 'o-nas'): ?><?php renderContent($item['detail'] ?? ''); ?>
+                <?php $company = settings(); foreach (['certificates' => 'Certyfikaty', 'references' => 'Referencje'] as $field => $label): ?>
+                    <?php if (!empty($company[$field])): ?><h3><?= h($label) ?></h3><p><?= h($company[$field]) ?></p><?php endif ?>
+                <?php endforeach ?>
+                <a href="/dla-kogo">Sprawdź, dla kogo działamy</a>
+            <?php else: ?><p>Adres siedziby: <?= h(settings()['address']) ?>.</p><div class="contact-list"><?php companyContacts() ?></div>
+                <p>WWW: <a href="https://noventis24.pl">noventis24.pl</a><br>Obszar działania: <?= h(COMPANY_AREA) ?>.</p>
+                <p><a href="/wycena#formularz">Zamów wycenę</a> · <a href="/dla-instytucji">Zapytania instytucji publicznych</a></p><?php renderContent($item['detail'] ?? ''); ?><p><a href="/wycena?rozmowa=1#formularz">Zamów rozmowę</a></p><?php endif ?>
         </div>
         <img class="detail-image" src="/assets/hero.webp" alt="Nowoczesny obiekt biurowy, zdjęcie poglądowe" width="1000" height="333" loading="lazy">
     </section>

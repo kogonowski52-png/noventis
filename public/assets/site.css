@@ -155,10 +155,10 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(13px, 2.25vw, 38px);
+  gap: clamp(12px, 1.15vw, 22px);
   height: 100%;
   margin: auto;
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .site-nav > a,
@@ -196,6 +196,8 @@ button {
   top: 100%;
   left: -16px;
   min-width: 247px;
+  max-height: calc(100dvh - var(--header) - 12px);
+  overflow: auto;
   display: grid;
   padding: 9px;
   background: #192327;
@@ -331,7 +333,7 @@ button {
   background: var(--lime);
 }
 .hero h1 {
-  font-size: clamp(48px, 3.82vw, 74px);
+  font-size: clamp(41px, 3.12vw, 60px);
   line-height: 0.96;
   letter-spacing: -0.037em;
 }
@@ -339,7 +341,6 @@ button {
   display: block;
   color: var(--lime);
   font-size: 0.865em;
-  white-space: nowrap;
   line-height: 1.11;
   letter-spacing: -0.044em;
 }
@@ -978,10 +979,12 @@ dialog > a {
     padding-block: 34px;
   }
 }
-@media (max-width: 1250px) {
+@media (max-width: 1580px) {
   .tagline {
     display: none;
   }
+}
+@media (max-width: 1250px) {
   .hero-panel {
     margin-right: 0;
   }
@@ -1059,9 +1062,12 @@ dialog > a {
     display: none;
   }
 }
-@media (max-width: 820px) {
+@media (max-width: 1320px) {
   :root {
     --header: 62px;
+  }
+  .tagline {
+    display: none;
   }
   .head-inner > .brand {
     margin: 0;
@@ -1102,6 +1108,7 @@ dialog > a {
   }
   .dropdown {
     position: static;
+    max-height: none;
     box-shadow: none;
     background: #203036;
     border-radius: 5px;
@@ -1117,6 +1124,8 @@ dialog > a {
     gap: 8px;
     margin-left: auto;
   }
+}
+@media (max-width: 820px) {
   .hero-panel {
     width: 183px;
     padding-inline: 12px;
@@ -1473,4 +1482,58 @@ dialog > a {
     flex-shrink: 0;
     max-width: 33%;
   }
+}
+
+.service-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin-block: 12px 0;
+}
+.service-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  height: 100%;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #d6dcdf;
+  border-radius: 6px;
+  background: white;
+  font-size: 14px;
+  font-weight: 750;
+}
+.service-links a:hover {
+  border-color: #687478;
+}
+.service-links svg {
+  flex: none;
+}
+.service-photo {
+  margin: 0;
+}
+.service-photo figcaption {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.home-local {
+  padding-block: 24px;
+}
+.home-local p {
+  margin-block: 8px;
+}
+.project-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
 }

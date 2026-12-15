@@ -96,8 +96,10 @@ function enableAnalytics() {
     script.async = true;
     document.head.append(script);
   }
-  if (!leadRecorded && document.querySelector("[data-inquiry-sent]")) {
+  const submittedInquiry = document.querySelector("[data-inquiry-sent]");
+  if (!leadRecorded && submittedInquiry) {
     track("generate_lead");
+    if (submittedInquiry.dataset.inquirySent === "quote") track("quote_request");
     leadRecorded = true;
   }
 }

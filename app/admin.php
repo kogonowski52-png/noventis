@@ -94,6 +94,7 @@ function admin(string $path, string $method): void
         '/admin/media' => ['media', 'Biblioteka zdjęć'],
         '/admin/ustawienia' => ['settings', 'Dane firmy i SMTP'],
         '/admin/rejestr' => ['audit', 'Rejestr zdarzeń'],
+        '/admin/aktualizacja' => ['upgrade', 'Aktualizacja bazy danych'],
         default => ['missing', 'Nie znaleziono strony'],
     };
     if (preg_match('~^/admin/zapytania/([1-9][0-9]{0,17})$~D', $path, $match)) {
@@ -135,7 +136,37 @@ function handleAdminAction(string $path, int $adminId): never
             editLead((int) $match[1], $adminId);
             adminMessage('Zapisano zmianę.', $path);
         }
+        if ($path === '/admin/aktualizacja') {
+            if (post('backup') !== 'yes') {
+                throw new DomainException('Potwierdź wykonanie kopii przed migracją.');
+            }
+            require_once ROOT . '/app/install.php';
+            $applied = [];
+            runMigrations(static function (string $version) use (&$applied): void { $applied[] = $version; });
+            audit($adminId, 'Migracja bazy: ' . count($applied) . ' nowych wersji');
+            adminMessage($applied ? 'Zastosowano migracje: ' . implode(', ', $applied) : 'Baza jest aktualna.', $path);
+        }
         if ($path === '/admin/ustawienia') {
+            if (post('action') === 'save-site') {
+                saveSiteSettings($adminId);
+                adminMessage('Zapisano menu i formularze.', $path);
+            }
+            if (post('action') === 'test-smtp') {
+                require_once ROOT . '/app/mail.php';
+                $mail = smtpMailer();
+                try {
+                    $connected = $mail->smtpConnect();
+                } catch (Exception $error) {
+                    $connected = false;
+                } finally {
+                    $mail->smtpClose();
+                }
+                audit($adminId, $connected ? 'Udany test połączenia SMTP' : 'Nieudany test połączenia SMTP');
+                if (!$connected) {
+                    throw new DomainException('Połączenie SMTP nie powiodło się. Sprawdź host, port, tryb TLS i dane logowania.');
+                }
+                adminMessage('Połączenie SMTP i negocjacja TLS zakończone powodzeniem.', $path);
+            }
             saveCompany($adminId);
             adminMessage('Zapisano ustawienia.', $path);
         }
@@ -198,7 +229,8 @@ function editLead(int $lead, int $adminId): void
 function settingFields(): array
 {
     return ['address' => 'Adres firmy', 'phone' => 'Telefon', 'email' => 'Publiczny adres e-mail',
-        'krs' => 'KRS', 'nip' => 'NIP', 'regon' => 'REGON', 'ga4_id' => 'Identyfikator GA4',
+        'krs' => 'KRS', 'nip' => 'NIP', 'regon' => 'REGON', 'certificates' => 'Certyfikaty do publikacji',
+        'references' => 'Referencje do publikacji', 'ga4_id' => 'Identyfikator GA4',
         'google_site_verification' => 'Token weryfikacyjny Search Console', 'smtp_host' => 'Serwer SMTP',
         'smtp_port' => 'Port SMTP', 'smtp_mode' => 'Szyfrowanie', 'smtp_user' => 'Użytkownik SMTP',
         'smtp_from' => 'Adres nadawcy', 'smtp_to' => 'Adres do powiadomień'];
@@ -248,6 +280,39 @@ function saveCompany(int $adminId): void
     }
 }
 
+function saveSiteSettings(int $adminId): void
+{
+    $links = lines(post('navigation'));
+    if (count($links) > 12) {
+        throw new DomainException('Menu może zawierać do 12 pozycji.');
+    }
+    $routes = publicRoutes();
+    $menu = [];
+    foreach ($links as $line) {
+        [$url, $label] = array_map('trim', array_pad(explode('|', $line, 2), 2, ''));
+        if (!isset($routes[$url]) || isset($menu[$url]) || $label === '' || mb_strlen($label) > 55) {
+            throw new DomainException('Każda pozycja menu musi mieć unikalny adres opublikowanej strony i etykietę do 55 znaków.');
+        }
+        $menu[$url] = $label;
+    }
+    $data = ['navigation' => $menu ? json($menu) : '', 'form_title' => post('form_title'), 'form_intro' => post('form_intro')];
+    if (mb_strlen($data['form_title']) > 100 || mb_strlen($data['form_intro']) > 500) {
+        throw new DomainException('Sprawdź długość tytułu i wprowadzenia formularza.');
+    }
+    db()->beginTransaction();
+    try {
+        foreach ($data as $key => $value) {
+            query('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$key, $value]);
+        }
+        audit($adminId, 'Zmiana ustawień menu i formularzy');
+        db()->commit();
+    } finally {
+        if (db()->inTransaction()) {
+            db()->rollBack();
+        }
+    }
+}
+
 function cmsMediaSelect(string $name, string $label, string $selected, array $photos): void
 {
     ?>
@@ -288,10 +353,10 @@ function editMedia(int $adminId): void
         try {
             $available = query('SELECT 1 FROM files WHERE id = ? AND lead_id IS NULL FOR UPDATE', [$id])->fetchColumn();
             if ($available) {
-                if (query("SELECT 1 FROM content WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.image')) = ?
-                    OR JSON_UNQUOTE(JSON_EXTRACT(payload, '$.og_image')) = ?
-                    UNION ALL SELECT 1 FROM content_workflow WHERE JSON_UNQUOTE(JSON_EXTRACT(draft, '$.image')) = ?
-                    OR JSON_UNQUOTE(JSON_EXTRACT(draft, '$.og_image')) = ? LIMIT 1", [$id, $id, $id, $id])->fetchColumn()) {
+                $paths = "'$.image', '$.og_image', '$.before_image', '$.after_image', '$.gallery[*]'";
+                if (query("SELECT 1 FROM content WHERE JSON_SEARCH(payload, 'one', ?, NULL, $paths) IS NOT NULL
+                    UNION ALL SELECT 1 FROM content_workflow WHERE JSON_SEARCH(draft, 'one', ?, NULL, $paths) IS NOT NULL LIMIT 1",
+                    [$id, $id])->fetchColumn()) {
                     throw new DomainException('Zdjęcie jest używane w treści lub w wersji roboczej.');
                 }
                 query('DELETE FROM files WHERE id = ?', [$id]);
@@ -328,13 +393,15 @@ function exportLeads(): void
     header('Cache-Control: private, no-store');
     $out = fopen('php://output', 'wb');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Numer', 'Data', 'Status', 'Typ', 'Usługi', 'Współpraca', ...array_column(inquiryFields(), 0), 'Opis'], ';', '"', '');
+    fputcsv($out, ['Numer', 'Data', 'Status', 'Typ', 'Usługi', 'Współpraca', ...array_column(inquiryFields(), 0), 'Opis', 'Cel zapytania instytucji', ...array_column(procurementFields(), 0)], ';', '"', '');
     foreach (query('SELECT * FROM leads ORDER BY id DESC') as $lead) {
         $data = json_decode($lead['data'], true, flags: JSON_THROW_ON_ERROR);
         $values = array_map(static fn(string $name): string => $data[$name] ?? '', array_keys(inquiryFields()));
+        $procurement = array_map(static fn(string $name): string => $data[$name] ?? '', array_keys(procurementFields()));
         fputcsv($out, array_map('spreadsheetCell', [(string) $lead['id'], $lead['created_at'], LEAD_STATES[$lead['status']],
-            ($data['type'] ?? 'quote') === 'callback' ? 'Rozmowa' : 'Wycena', implode(', ', $data['service_names'] ?? []),
-            $data['cooperation'] ?? '', ...$values, $data['description'] ?? '']), ';', '"', '');
+            inquiryTypeLabel($data), implode(', ', $data['service_names'] ?? []),
+            $data['cooperation'] ?? '', ...$values, $data['description'] ?? '',
+            PROCUREMENT_TYPES[$data['procurement_type'] ?? ''] ?? '', ...$procurement]), ';', '"', '');
     }
     fclose($out);
 }

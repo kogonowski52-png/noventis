@@ -50,7 +50,7 @@ function site(string $path, ?array $previewItem = null): void
         $item['title'] = 'Zamów rozmowę';
         $item['intro'] = 'Zostaw dane kontaktowe i opisz, czego dotyczy rozmowa.';
     }
-    $hasForm = !$preview && (in_array($mode, ['kontakt', 'wycena'], true)
+    $hasForm = !$preview && (in_array($mode, ['home', 'kontakt', 'wycena', 'dla-instytucji'], true)
         || ($mode === 'detail' && in_array($group, ['uslugi', 'dla-kogo', 'lokalnie'], true)));
     if ($hasForm) {
         csrf();
@@ -72,13 +72,13 @@ function structuredData(string $path, string $group, string $mode, array $item, 
     $company = settings();
     $address = ['@type' => 'PostalAddress', 'addressLocality' => 'Łomża', 'addressCountry' => 'PL'];
     if (!empty($company['address'])) {
-        $address['streetAddress'] = $company['address'];
+        $address['streetAddress'] = preg_replace('/,\s*Łomża$/u', '', $company['address']);
     }
-    $organization = ['@type' => 'Organization', '@id' => appUrl('/#organizacja'), 'name' => 'NOVENTIS PSA',
-        'legalName' => 'NOVENTIS Prosta Spółka Akcyjna', 'url' => appUrl('/'), 'logo' => appUrl('/assets/logo.svg')];
-    $business = ['@type' => 'LocalBusiness', '@id' => appUrl('/#firma'), 'name' => 'NOVENTIS PSA',
+    $organization = ['@type' => 'Organization', '@id' => appUrl('/#organizacja'), 'name' => COMPANY_BRAND,
+        'legalName' => COMPANY_LEGAL_NAME, 'alternateName' => COMPANY_NAME, 'slogan' => COMPANY_TAGLINE, 'url' => appUrl('/'), 'logo' => appUrl('/assets/logo.svg')];
+    $business = ['@type' => 'LocalBusiness', '@id' => appUrl('/#firma'), 'name' => COMPANY_BRAND,
         'url' => appUrl('/'), 'parentOrganization' => ['@id' => $organization['@id']], 'address' => $address,
-        'areaServed' => ['Polska', 'Podlaskie', 'Mazowieckie', 'Warmińsko-mazurskie']];
+        'areaServed' => ['@type' => 'Place', 'name' => COMPANY_AREA]];
     foreach (['phone' => 'telephone', 'email' => 'email'] as $setting => $property) {
         if (!empty($company[$setting])) {
             $business[$property] = $company[$setting];
@@ -115,7 +115,7 @@ function structuredData(string $path, string $group, string $mode, array $item, 
         }
         $graph[] = $entry;
     }
-    if ($mode === 'detail' && !empty($item['faq'])) {
+    if (in_array($mode, ['home', 'detail'], true) && !empty($item['faq'])) {
         $questions = [];
         foreach ($item['faq'] as $question => $answer) {
             $questions[] = ['@type' => 'Question', 'name' => $question, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $answer]];

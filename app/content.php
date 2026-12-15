@@ -4,6 +4,27 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/editorial.php';
 
+const COMPANY_BRAND = 'NOVENTIS24';
+const COMPANY_NAME = 'NOVENTIS PSA';
+const COMPANY_LEGAL_NAME = 'NOVENTIS Prosta Spółka Akcyjna';
+const COMPANY_ADDRESS = 'ul. Wojska Polskiego 118, Łomża';
+const COMPANY_EMAIL = 'biuro@noventis24.pl';
+const COMPANY_AREA = 'Łomża i okolice w promieniu około 100 km';
+const SERVICE_PHOTOS = [
+    'clean' => 'Sprzątanie wnętrza',
+    'fence' => 'Ogrodzenie posesji',
+    'camera' => 'Kamera do monitoringu zewnętrznego',
+    'green' => 'Pielęgnowana zieleń',
+    'tech' => 'Prace techniczne',
+    'paving' => 'Podjazd z kostki brukowej',
+    'gate' => 'Brama przesuwna przy wjeździe',
+    'automation' => 'Napęd bramy przesuwnej',
+    'intercom' => 'Wideodomofon na słupku przy wejściu',
+    'alarm' => 'Czujnik ruchu i klawiatura alarmu',
+    'snow' => 'Odśnieżanie parkingu',
+];
+const COMPANY_TAGLINE = 'Kompleksowa obsługa nieruchomości, terenów zewnętrznych i infrastruktury technicznej.';
+
 function service(string $title, string $image, string $icon, string $intro, array $scope, string $detail, array $faq): array
 {
     return compact('title', 'image', 'icon', 'intro', 'scope', 'detail', 'faq');
@@ -48,8 +69,8 @@ function defaults(): array
         'dla-kogo' => audienceDefaults(),
         'lokalnie' => localDefaults(),
         'strony' => [
-            'start' => ['title' => 'Obsługa nieruchomości i usługi techniczne', 'intro' => 'Kompleksowa obsługa nieruchomości w Łomży i w całej Polsce. Sprzątanie, tereny zielone, ogrodzenia, monitoring i konserwacja.'],
-            'o-nas' => ['title' => 'O NOVENTIS PSA', 'intro' => 'Jesteśmy wielobranżową firmą usługową z siedzibą w Łomży. Wspieramy osoby odpowiedzialne za utrzymanie nieruchomości w codziennej pracy.', 'detail' => 'Działamy na terenie Polski, ze szczególnym uwzględnieniem województw podlaskiego, mazowieckiego oraz warmińsko-mazurskiego. Zakres, harmonogram i sposób zgłaszania spraw uzgadniamy z klientem przed rozpoczęciem współpracy.'],
+            'start' => ['title' => 'Obsługa nieruchomości i usługi techniczne', 'intro' => 'Kompleksowa obsługa nieruchomości, terenów zewnętrznych i infrastruktury technicznej w Łomży i okolicach.'],
+            'o-nas' => ['title' => 'O NOVENTIS PSA', 'intro' => 'Jesteśmy wielobranżową firmą usługową z siedzibą w Łomży. Wspieramy osoby odpowiedzialne za utrzymanie nieruchomości w codziennej pracy.', 'detail' => 'Obsługujemy Łomżę i okolice w promieniu około 100 km. Zakres, harmonogram i sposób zgłaszania spraw uzgadniamy z klientem przed rozpoczęciem współpracy.'],
             'kontakt' => ['title' => 'Kontakt i wycena', 'intro' => 'Opisz obiekt i zakres prac. Przygotujemy ofertę dopasowaną do Twoich potrzeb.'],
         ],
         'aktualnosci' => [
@@ -129,10 +150,23 @@ function catalogue(bool $publicOnly = true): array
     return $visible;
 }
 
+function navigationDefaults(): array
+{
+    return [
+        '/' => 'Strona główna', '/uslugi' => 'Usługi', '/dla-instytucji' => 'Dla instytucji publicznych',
+        '/dla-kogo/przedsiebiorstwa-i-zaklady' => 'Dla firm', '/dla-kogo/klienci-indywidualni' => 'Dla klientów indywidualnych',
+        '/lokalnie' => 'Obszar działania', '/realizacje' => 'Realizacje', '/aktualnosci' => 'Poradniki',
+        '/o-nas' => 'O firmie', '/kontakt' => 'Kontakt',
+    ];
+}
+
 function settings(): array
 {
     static $values;
-    return $values ??= (config('DB_DSN') !== '' ? query('SELECT name, value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR) : []);
+    return $values ??= array_replace(
+        ['address' => COMPANY_ADDRESS, 'email' => COMPANY_EMAIL],
+        config('DB_DSN') !== '' ? query('SELECT name, value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR) : []
+    );
 }
 
 function imageUrl(?string $image): string
@@ -140,7 +174,7 @@ function imageUrl(?string $image): string
     if ($image && preg_match('/^[a-f0-9]{32}$/D', $image)) {
         return '/media/' . $image;
     }
-    $allowed = ['hero', 'clean', 'fence', 'camera', 'green', 'tech', 'housing', 'community', 'industry', 'public'];
+    $allowed = [...array_keys(SERVICE_PHOTOS), 'hero', 'housing', 'community', 'industry', 'public'];
     return '/assets/' . (in_array($image, $allowed, true) ? $image : 'hero') . '.webp';
 }
 
@@ -152,6 +186,9 @@ function imageAlt(array $item): string
     $image = $item['image'] ?? '';
     if (preg_match('/^[a-f0-9]{32}$/D', $image)) {
         return (string) query('SELECT description FROM files WHERE id = ? AND lead_id IS NULL', [$image])->fetchColumn();
+    }
+    if (isset(SERVICE_PHOTOS[$image])) {
+        return SERVICE_PHOTOS[$image] . ', zdjęcie poglądowe';
     }
     return $image !== '' ? 'Zdjęcie poglądowe' : '';
 }

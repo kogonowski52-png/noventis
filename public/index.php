@@ -12,7 +12,6 @@ require ROOT . '/app/site.php';
 require ROOT . '/app/admin.php';
 
 try {
-    securityHeaders();
     $requestedPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
     $path = is_string($requestedPath) ? (rtrim($requestedPath, '/') ?: '/') : '/nieprawidlowy-adres';
     $method = $_SERVER['REQUEST_METHOD'];
@@ -21,6 +20,13 @@ try {
         http_response_code(405);
         exit;
     }
+    if ($path === '/instalacja') {
+        require ROOT . '/app/install.php';
+        require ROOT . '/app/web-install.php';
+        webInstall($method);
+        exit;
+    }
+    securityHeaders();
     if ($path === '/admin' || str_starts_with($path, '/admin/')) {
         admin($path, $method);
     } elseif (preg_match('~^/media/([a-f0-9]{32})$~D', $path, $match) && $method !== 'POST') {

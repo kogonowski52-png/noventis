@@ -28,7 +28,7 @@ function icon(string $name, int $size = 24): string
 
 function brand(): void
 {
-    ?><a href="/" class="brand"><img src="/assets/logo.svg" width="66" height="30" alt=""><span>NOVENTIS PSA</span></a><?php
+    ?><a href="/" class="brand"><img src="/assets/logo.svg" width="66" height="30" alt=""><span><?= h(COMPANY_BRAND) ?></span></a><?php
 }
 
 function menuDropdown(string $kind, string $label, array $items): void
@@ -51,11 +51,18 @@ function headerView(string $path, array $items): void
             <span class="tagline">Obsługa nieruchomości<br>i usługi techniczne</span>
             <button type="button" class="menu-toggle" aria-controls="main-nav" aria-expanded="false"><span>Menu</span><?= icon('menu') ?></button>
             <nav id="main-nav" class="site-nav" aria-label="Menu główne">
-                <a href="/"<?= $path === '/' ? ' aria-current="page"' : '' ?>>Strona główna</a>
-                <?php menuDropdown('uslugi', 'Usługi', $items['uslugi']); menuDropdown('dla-kogo', 'Dla kogo', $items['dla-kogo']) ?>
-                <a href="/realizacje"<?= $path === '/realizacje' ? ' aria-current="page"' : '' ?>>Realizacje</a>
-                <a href="/o-nas"<?= $path === '/o-nas' ? ' aria-current="page"' : '' ?>>O nas</a>
-                <a href="/kontakt"<?= $path === '/kontakt' ? ' aria-current="page"' : '' ?>>Kontakt</a>
+                <?php
+                $navigation = json_decode((settings()['navigation'] ?? '') ?: 'null', true) ?? navigationDefaults();
+                $available = publicRoutes();
+                foreach ($navigation as $url => $label):
+                    if (!isset($available[$url])) continue;
+                    if ($url === '/uslugi') {
+                        menuDropdown('uslugi', $label, $items['uslugi']);
+                        continue;
+                    }
+                ?>
+                    <a href="<?= h($url) ?>"<?= $path === $url ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
+                <?php endforeach ?>
                 <a class="mobile-quote" href="/wycena"<?= $path === '/wycena' ? ' aria-current="page"' : '' ?>>Zamów wycenę <?= icon('arrow', 16) ?></a>
             </nav>
             <a href="/wycena" class="button button-outline head-quote">Zamów wycenę <?= icon('arrow', 16) ?></a>
@@ -90,11 +97,11 @@ function footerView(): void
 {
     $company = settings();
     ?><footer class="footer"><div class="wrap footer-grid">
-        <div><?php brand() ?><p>NOVENTIS Prosta Spółka Akcyjna<br><?= h($company['address'] ?? 'Łomża, Polska') ?></p>
+        <div><?php brand() ?><p><?= h(COMPANY_LEGAL_NAME) ?><br><?= h($company['address']) ?></p>
             <?php foreach (['krs' => 'KRS', 'nip' => 'NIP', 'regon' => 'REGON'] as $name => $label): if (!empty($company[$name])): ?><div><?= h($label) ?> <?= h($company[$name]) ?></div><?php endif; endforeach ?>
         </div>
-        <div><h2>Oferta</h2><a href="/uslugi">Wszystkie usługi</a><a href="/dla-kogo">Dla kogo działamy</a><a href="/lokalnie">Obszar działania</a><a href="/realizacje">Realizacje</a></div>
-        <div><h2>Informacje</h2><a href="/o-nas">O nas</a><a href="/aktualnosci">Aktualności i poradniki</a><a href="/polityka-prywatnosci">Polityka prywatności</a><a href="/cookies">Pliki cookie</a></div>
+        <div><h2>Oferta</h2><a href="/uslugi">Wszystkie usługi</a><a href="/dla-instytucji">Dla instytucji publicznych</a><a href="/dla-kogo">Dla kogo działamy</a><a href="/lokalnie">Obszar działania</a><a href="/realizacje">Realizacje</a></div>
+        <div><h2>Informacje</h2><a href="/o-nas">O firmie</a><a href="/aktualnosci">Aktualności i poradniki</a><a href="/polityka-prywatnosci">Polityka prywatności</a><a href="/cookies">Pliki cookie</a></div>
         <div><h2>Kontakt</h2><?php companyContacts() ?><a href="/kontakt">Formularz kontaktowy</a><a href="/wycena?rozmowa=1#formularz">Zamów rozmowę</a></div>
     </div><div class="wrap footer-base"><small>© <?= date('Y') ?> NOVENTIS PSA</small><button type="button" class="text-button" data-cookie-open>Ustawienia cookie</button></div></footer>
     <a class="quick-contact" href="<?= !empty($company['phone']) ? 'tel:' . h(preg_replace('/[^+0-9]/', '', $company['phone'])) : '/kontakt' ?>" aria-label="Szybki kontakt"<?= !empty($company['phone']) ? ' data-contact="phone"' : '' ?>><?= icon('phone', 21) ?></a>

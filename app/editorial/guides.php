@@ -117,3 +117,141 @@ TEXT,
         'related' => ['/uslugi/utrzymanie-terenow-zielonych', '/lokalnie/utrzymanie-terenow-kolno', '/dla-kogo/spoldzielnie-mieszkaniowe'],
     ],
 ];
+
+$additionalGuides = [
+    'koszt-sprzatania-szkoly' => [
+        'Ile kosztuje sprzątanie szkoły?',
+        'Jak przygotować wykaz powierzchni i zadań, żeby porównać koszt utrzymania placówki oświatowej.',
+        'utrzymanie-czystosci',
+        <<<'TEXT'
+## Zacznij od wykazu zadań
+
+Zbierz powierzchnie sal, korytarzy, sanitariatów i pomieszczeń pomocniczych. Do każdej strefy dopisz częstotliwość wizyt, rodzaj posadzki oraz zasady dostępu po zajęciach. Przy obiektach sportowych uwzględnij zawody i wynajem poza planem lekcji.
+
+## Porównuj taką samą usługę
+
+Poproś o rozdzielenie stałego sprzątania, materiałów higienicznych i prac okresowych. Mycie okien, porządki po remoncie czy prace w wakacje mogą mieć inny harmonogram. Porównaj liczbę wizyt, zakres zastępstw i sposób odbioru. Metraż bez wykazu czynności nie wystarcza do rzetelnej wyceny.
+
+Dyrekcja może przekazać harmonogram i dokumentację przez [centrum zapytań](/dla-instytucji#formularz).
+TEXT,
+    ],
+    'jak-wybrac-firme-sprzatajaca' => [
+        'Jak wybrać firmę sprzątającą?',
+        'Kryteria oceny oferty sprzątania dla budynków mieszkalnych, biur i instytucji.',
+        'utrzymanie-czystosci',
+        <<<'TEXT'
+## Najpierw porównaj zakres
+
+Prześlij każdej firmie ten sam wykaz pomieszczeń i oczekiwanych czynności. Wycena powinna wyjaśniać, kto dostarcza sprzęt, środki i materiały higieniczne oraz co obejmuje praca okresowa. Uzgodnij, czy częstotliwość dotyczy całej strefy, czy tylko wybranych stanowisk.
+
+## Sprawdź sposób obsługi po podpisaniu umowy
+
+Zapytaj, kto potwierdza wykonanie, przyjmuje uwagi i organizuje zastępstwa. Przed startem przejdź z wykonawcą po obiekcie. Wskaż strefy specjalne, zasady alarmu, dostęp do wody i miejsce na wyposażenie. Zapisz sposób zgłaszania prac dodatkowych oraz ich akceptacji.
+TEXT,
+    ],
+    'koszt-ukladania-kostki' => [
+        'Od czego zależy koszt układania kostki brukowej?',
+        'Elementy wyceny podjazdu, chodnika lub parkingu, od robót ziemnych po obrzeża.',
+        'uslugi-brukarskie',
+        <<<'TEXT'
+## Oddziel nawierzchnię od prac przygotowawczych
+
+W kosztorysie uwzględnij rozbiórkę, przygotowanie podłoża, podbudowę, materiał, obramowanie, docinki i wywóz. Grubość i skład warstw zależą od gruntu oraz obciążenia. Ten sam metraż może wymagać innego zakresu dla ścieżki, samochodów osobowych i dostaw.
+
+## Przygotuj dane do oględzin
+
+Zaznacz granice placu, studzienki, progi i miejsca, w których gromadzi się woda. Dołącz zdjęcia oraz opisz, czy na czas prac należy pozostawić przejazd. Przy naprawie wskaż fragmenty, które już się zapadały, i stan istniejącej kostki.
+TEXT,
+    ],
+    'jak-wybrac-ogrodzenie-panelowe' => [
+        'Jak wybrać ogrodzenie panelowe?',
+        'Lista decyzji o wymiarach, podmurówce, zabezpieczeniu i przebiegu ogrodzenia.',
+        'ogrodzenia',
+        <<<'TEXT'
+## Zbierz dane z miejsca montażu
+
+Zaznacz długości prostych odcinków, różnice wysokości, narożniki, wejścia i miejsca przejazdu. Sprawdź z dokumentacją nieruchomości przebieg granicy oraz instalacje w obszarze montażu. Na pochyłym terenie omów, czy panele będą prowadzone schodkowo.
+
+## Dopasuj zestaw do warunków
+
+Porównuj razem panele, słupki, mocowania i podmurówkę. Zwróć uwagę na zabezpieczenie antykorozyjne, możliwość wymiany pojedynczego elementu i dopasowanie furtki do stopnia lub chodnika. W dokumentacji montażu wpisz sposób zakończenia odcinków oraz przejścia między ogrodzeniem a bramą.
+TEXT,
+    ],
+    'jak-wybrac-wideodomofon' => [
+        'Jak wybrać wideodomofon?',
+        'Dobór systemu do furtki, domu, wejścia firmowego lub części wspólnych budynku.',
+        'domofony-i-wideodomofony',
+        <<<'TEXT'
+## Sprawdź wejścia i okablowanie
+
+Policz stacje zewnętrzne, lokale, odbiorniki i punkty otwierania. Przy modernizacji przygotuj zdjęcia obecnego sprzętu oraz, jeśli jest dostępny, opis przewodów. Trasa kabli i źródło zasilania często wpływają na wybór bardziej niż wygląd monitora.
+
+## Ustal obsługę i przekazanie
+
+Sprawdź widoczność twarzy przy wejściu za dnia i po zmroku. Określ, kto ma otwierać furtkę, jak nadaje się uprawnienia i czy potrzebny jest podgląd poza obiektem. Przy odbiorze poproś o próbę połączenia, otwarcia oraz instrukcję dla osób zarządzających urządzeniem.
+TEXT,
+    ],
+    'jak-wybrac-alarm' => [
+        'Jak wybrać alarm do domu lub firmy?',
+        'Jak opisać strefy, tryby pracy i sposób powiadamiania przed doborem systemu alarmowego.',
+        'systemy-alarmowe',
+        <<<'TEXT'
+## Opisz sposób użytkowania obiektu
+
+Rozpisz pomieszczenia używane całodobowo, miejsca czynne po godzinach i strefy, które mają pracować niezależnie. Podaj, kto obsługuje system i jakie są typowe drogi wejścia. Przygotuj informację o zwierzętach, źródłach ciepła i wyposażeniu zmienianym w trakcie pracy.
+
+## Porównaj sposób obsługi
+
+Ustal, kto ma otrzymać powiadomienie, jak zareaguje na awarię zasilania i jak administrator odbiera dostęp odchodzącej osobie. Zaplanuj próbę działania po instalacji. W istniejącym obiekcie sprawdź stan okablowania i zgodność elementów przewidzianych do zachowania.
+TEXT,
+    ],
+    'koszt-koszenia-trawy' => [
+        'Od czego zależy koszt koszenia trawy?',
+        'Dane do wyceny koszenia działki, zieleni wspólnoty i terenów gminnych.',
+        'utrzymanie-terenow-zielonych',
+        <<<'TEXT'
+## Oznacz strefy i przeszkody
+
+Oprócz powierzchni podaj wysokość zieleni, nachylenie, dostęp od ulicy i miejsca wymagające pracy wokół ławek, drzew czy ogrodzeń. Przy dużych terenach rozdziel obszary dostępne dla maszyn od odcinków przeznaczonych do pracy ręcznej.
+
+## Ustal częstotliwość i odbiór pokosu
+
+Podaj, czy chodzi o pierwsze porządkowanie, kilka wizyt sezonowych czy stałe utrzymanie. Określ sposób zagospodarowania pokosu i wymagania dla przejść. W ofertach porównaj zakres wykaszania krawędzi, liczbę wizyt i zasady zmiany terminu przy złej pogodzie.
+TEXT,
+    ],
+    'przygotowanie-nieruchomosci-do-zimy' => [
+        'Jak przygotować nieruchomość do zimy?',
+        'Plan uzgodnienia kolejności odśnieżania, miejsc odkładania śniegu i zgłaszania oblodzenia.',
+        'odsniezanie',
+        <<<'TEXT'
+## Ustal kolejność prac przed opadami
+
+Zaznacz wejścia, dostępne dla wszystkich dojścia, rampy i drogi obsługi obiektu. Pokaż na planie, gdzie można odłożyć śnieg bez odcięcia dostępu do miejsc postojowych i instalacji. Oceń stan nawierzchni przed pierwszym odśnieżaniem.
+
+## Rozdziel zakres i sposób reakcji
+
+Wpisz do ustaleń odśnieżanie, działania przy oblodzeniu, materiały i sposób zgłaszania interwencji. Przy obiektach czynnych wcześnie rano określ dostęp i kolejność prac. Sporządź listę osób do kontaktu i ustal potwierdzanie wykonania, szczególnie gdy obiekt ma kilka adresów.
+TEXT,
+    ],
+    'kompleksowa-obsluga-nieruchomosci' => [
+        'Na czym polega kompleksowa obsługa nieruchomości?',
+        'Jak połączyć utrzymanie czystości, terenu zewnętrznego i obsługę techniczną w jednym planie.',
+        'prace-techniczne-i-remontowe',
+        <<<'TEXT'
+## Zbierz obowiązki związane z jednym obiektem
+
+Oddziel prace dzienne, okresowe, sezonowe i awaryjne. Przy każdej strefie zapisz osobę odpowiedzialną za dostęp, sposób potwierdzenia wykonania i terminy. Jedna oferta może obejmować sprzątanie, koszenie, odśnieżanie i wybrane zgłoszenia techniczne w odrębnych pozycjach.
+
+## Uzgodnij granicę stałej obsługi
+
+Zapisz, które działania są objęte harmonogramem i które wymagają odrębnej decyzji. Przy kilku nieruchomościach wprowadź wykaz adresów i zasady zgłoszeń dla każdej lokalizacji. Regularnie porównuj wykonany zakres z aktualnym wykorzystaniem obiektu.
+TEXT,
+    ],
+];
+foreach ($additionalGuides as $slug => [$title, $intro, $service, $detail]) {
+    $guides[$slug] = compact('title', 'intro', 'detail') + [
+        'seo_title' => $title . ' | NOVENTIS24',
+        'seo_description' => $intro,
+        'related' => ['/uslugi/' . $service],
+    ];
+}

@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 const ROOT = __DIR__ . '/..';
 
+const WEB_INSTALL_CONFIG = ROOT . '/storage/install-config.json';
+
 if (is_file(ROOT . '/.env')) {
     $values = parse_ini_file(ROOT . '/.env', false, INI_SCANNER_RAW);
-    if ($values === false) {
-        throw new RuntimeException('Invalid .env configuration');
-    }
-    foreach ($values as $key => $value) {
-        if (getenv($key) === false) {
-            putenv($key . '=' . $value);
-        }
+} elseif (is_file(WEB_INSTALL_CONFIG)) {
+    $values = json_decode(file_get_contents(WEB_INSTALL_CONFIG), true, flags: JSON_THROW_ON_ERROR);
+} else {
+    $values = [];
+}
+if (!is_array($values)) {
+    throw new RuntimeException('Invalid environment configuration');
+}
+foreach ($values as $key => $value) {
+    if (getenv($key) === false) {
+        putenv($key . '=' . $value);
     }
 }
 

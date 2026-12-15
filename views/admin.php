@@ -36,7 +36,7 @@ $links = ['/admin' => 'Pulpit', '/admin/zapytania' => 'Zapytania', '/admin/tresc
     <?php if ($flash): ?><div role="<?= $flash['error'] ? 'alert' : 'status' ?>" class="notice<?= $flash['error'] ? ' error' : '' ?>"><?= h($flash['message']) ?></div><?php endif ?>
     <?php
     $templates = ['dashboard' => 'admin-leads', 'leads' => 'admin-leads', 'lead' => 'admin-leads',
-        'content' => 'admin-content', 'media' => 'admin-content', 'settings' => 'admin-content', 'audit' => 'admin-leads', 'seo' => 'admin-seo'];
+        'upgrade' => 'admin-upgrade', 'content' => 'admin-content', 'media' => 'admin-content', 'settings' => 'admin-content', 'audit' => 'admin-leads', 'seo' => 'admin-seo'];
     if (isset($templates[$view])) {
         require ROOT . '/views/' . $templates[$view] . '.php';
     } else {

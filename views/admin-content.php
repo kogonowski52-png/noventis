@@ -46,16 +46,32 @@
         <label class="field">Wprowadzenie<textarea name="intro" required maxlength="500"><?= h($entry['intro'] ?? '') ?></textarea></label>
         <label class="field"><span id="editor-body-label">Treść</span><textarea name="detail" aria-labelledby="editor-body-label" aria-describedby="editor-body-help" maxlength="20000" rows="8"><?= h($entry['detail'] ?? '') ?></textarea><small id="editor-body-help">Oddziel akapity pustym wierszem. Nagłówki zaczynaj od ## lub ###, pozycje listy od „- ”. Link wpisz jako [etykieta](/adres).</small></label>
         <?php if ($kind === 'strony' && $slug === 'start'): ?>
-            <label class="field">Hasło główne<textarea name="hero_title" maxlength="120"><?= h($entry['hero_title'] ?? "Zarządzaj\nnieruchomością.") ?></textarea></label>
-            <label class="field">Wyróżniona część hasła<input name="hero_accent" maxlength="120" value="<?= h($entry['hero_accent'] ?? 'My zajmiemy się resztą.') ?>"></label>
+            <label class="field">Hasło główne<textarea name="hero_title" maxlength="120"><?= h($entry['hero_title'] ?? '') ?></textarea></label>
+            <label class="field">Wyróżniona część hasła<input name="hero_accent" maxlength="120" value="<?= h($entry['hero_accent'] ?? '') ?>"></label>
         <?php endif ?>
         <?php if (in_array($kind, ['uslugi', 'dla-kogo', 'lokalnie'], true)): ?>
             <label class="field">Zakres prac<textarea name="scope"><?= h(implode("\n", $entry['scope'] ?? [])) ?></textarea><small>Jedna pozycja w każdym wierszu.</small></label>
+        <?php endif ?>
+        <?php if (in_array($kind, ['uslugi', 'dla-kogo', 'lokalnie'], true) || ($kind === 'strony' && $slug === 'start')): ?>
             <label class="field">FAQ<textarea name="faq"><?= h(implode("\n", $faq)) ?></textarea><small>Jeden wiersz na pytanie. Oddziel pytanie od odpowiedzi znakiem |.</small></label>
         <?php endif ?>
         <?php if ($kind === 'realizacje'): ?><label class="field"><span id="project-category-label">Kategoria</span><select name="category" aria-labelledby="project-category-label" required>
             <option value="">Wybierz usługę</option><?php foreach ($all['uslugi'] as $key => $service): ?><option value="<?= h($key) ?>"<?= ($entry['category'] ?? '') === $key ? ' selected' : '' ?>><?= h($service['title']) ?></option><?php endforeach ?>
         </select></label><?php endif ?>
+        <?php if ($kind === 'realizacje'): ?>
+            <label class="field">Miejscowość realizacji<input name="project_city" value="<?= h($entry['project_city'] ?? '') ?>" maxlength="100"></label>
+            <label class="field">Data realizacji<input name="project_date" type="date" value="<?= h($entry['project_date'] ?? '') ?>"></label>
+            <?php cmsMediaSelect('before_image', 'Zdjęcie przed pracami', $entry['before_image'] ?? '', $photos); ?>
+            <?php cmsMediaSelect('after_image', 'Zdjęcie po pracach', $entry['after_image'] ?? '', $photos); ?>
+            <label class="field">Galeria zdjęć
+                <select name="gallery[]" multiple size="6">
+                    <?php foreach ($photos as $photo): ?>
+                        <option value="<?= h($photo['id']) ?>"<?= in_array($photo['id'], $entry['gallery'] ?? [], true) ? ' selected' : '' ?>><?= h($photo['description'] ?: $photo['original_name']) ?></option>
+                    <?php endforeach ?>
+                </select>
+                <small>Wybierz do 12 zdjęć z biblioteki.</small>
+            </label>
+        <?php endif ?>
         <?php if ($kind === 'lokalnie'): ?>
             <label class="field"><span id="location-service-label">Usługa w tej lokalizacji</span><select name="location_service" aria-labelledby="location-service-label">
                 <option value="">Powiązanie domyślne</option><?php foreach ($all['uslugi'] as $key => $service): ?><option value="<?= h($key) ?>"<?= ($entry['location_service'] ?? '') === $key ? ' selected' : '' ?>><?= h($service['title']) ?></option><?php endforeach ?>
@@ -131,7 +147,39 @@
         <?php endif ?>
         </label>
     <?php endforeach ?>
-    <div class="field-full"><button class="button button-lime" type="submit">Zapisz ustawienia</button></div>
+    <div class="field-full">
+        <button class="button button-lime" type="submit">Zapisz ustawienia</button>
+        <button class="button button-dark" name="action" value="test-smtp" type="submit">Sprawdź zapisane ustawienia SMTP</button>
+    </div>
     </div>
 </form>
+<form method="post" class="admin-panel">
+    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+    <h2>Menu i formularze</h2>
+    <?php
+    $menu = json_decode(($company['navigation'] ?? '') ?: 'null', true) ?? navigationDefaults();
+    $menuLines = [];
+    foreach ($menu as $url => $label) {
+        $menuLines[] = "$url | $label";
+    }
+    ?>
+    <label class="field">Pozycje menu
+        <textarea name="navigation" rows="10"><?= h(implode("\n", $menuLines)) ?></textarea>
+        <small>Jedna pozycja w wierszu w formacie /adres | Etykieta. Pusta lista przywraca menu domyślne.</small>
+    </label>
+    <label class="field">Tytuł formularza wyceny<input name="form_title" value="<?= h($company['form_title'] ?? '') ?>" maxlength="100"></label>
+    <label class="field">Wprowadzenie do formularzy<textarea name="form_intro" maxlength="500"><?= h($company['form_intro'] ?? '') ?></textarea></label>
+    <button class="button button-lime" name="action" value="save-site">Zapisz menu i formularze</button>
+</form>
+<p><a href="/admin/aktualizacja">Aktualizacja bazy danych</a></p>
+<section class="admin-panel">
+    <h2>Ostatnie błędy wysyłki</h2>
+    <?php $deliveryFailures = query('SELECT lead_id, kind, created_at FROM mail_delivery_log ORDER BY id DESC LIMIT 20')->fetchAll(); ?>
+    <?php if (!$deliveryFailures): ?><p>Brak zarejestrowanych błędów.</p><?php else: ?>
+        <ul><?php foreach ($deliveryFailures as $failure): ?>
+            <li><?= h($failure['created_at']) ?> · <?= $failure['kind'] === 'confirmation' ? 'Potwierdzenie' : 'Powiadomienie' ?> ·
+                <a href="/admin/zapytania/<?= h($failure['lead_id']) ?>">Zapytanie nr <?= h($failure['lead_id']) ?></a></li>
+        <?php endforeach ?></ul>
+    <?php endif ?>
+</section>
 <?php endif ?>

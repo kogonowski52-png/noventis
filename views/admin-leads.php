@@ -47,7 +47,14 @@ if ($view === 'dashboard'):
 <div class="admin-columns">
     <section class="admin-panel"><h2>Dane zapytania</h2>
         <dl class="lead-data">
-            <dt>Typ</dt><dd><?= ($data['type'] ?? '') === 'callback' ? 'Rozmowa' : 'Wycena' ?></dd>
+            <dt>Typ</dt><dd><?= h(inquiryTypeLabel($data)) ?></dd>
+            <?php if (isset($data['procurement_type'])): ?>
+                <dt>Cel zapytania instytucji</dt><dd><?= h(PROCUREMENT_TYPES[$data['procurement_type'] ?? ''] ?? '—') ?></dd>
+                <?php foreach (procurementFields() as $key => [$label]): ?>
+                    <?php $value = $data[$key] ?? ''; ?>
+                    <dt><?= h($label) ?></dt><dd><?= h($value === '' ? '—' : ($key === 'procedure_deadline' ? str_replace('T', ' ', $value) : $value)) ?></dd>
+                <?php endforeach ?>
+            <?php endif ?>
             <?php foreach (inquiryFields() as $key => [$label]): ?><dt><?= h($label) ?></dt><dd><?= h($data[$key] ?: '—') ?></dd><?php endforeach ?>
             <dt>Usługi</dt><dd><?= h(implode(', ', $data['service_names'] ?? [])) ?></dd>
             <dt>Współpraca</dt><dd><?= h(['one' => 'Jednorazowa', 'ongoing' => 'Stała', 'undecided' => 'Do ustalenia'][$data['cooperation']] ?? '—') ?></dd>

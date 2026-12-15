@@ -164,15 +164,45 @@ function inquiryFields(): array
     ];
 }
 
+const PROCUREMENT_TYPES = [
+    'service' => 'Zapytanie o usługę',
+    'request' => 'Zapytanie ofertowe',
+    'procedure' => 'Zaproszenie do postępowania zakupowego',
+    'invite' => 'Zaproszenie do złożenia oferty',
+    'valuation' => 'Oszacowanie wartości zamówienia',
+    'visit' => 'Wizja lokalna',
+    'ongoing' => 'Stała obsługa obiektu',
+    'one' => 'Zlecenie jednorazowe',
+];
+
+function inquiryTypeLabel(array $data): string
+{
+    return match ($data['type'] ?? 'quote') {
+        'callback' => 'Rozmowa',
+        'procurement' => 'Zapytanie instytucji',
+        default => 'Wycena',
+    };
+}
+
+function procurementFields(): array
+{
+    return [
+        'procedure_number' => ['Numer postępowania', 'text', 120],
+        'procedure_deadline' => ['Termin składania ofert (czas polski)', 'datetime-local', 16],
+        'procedure_url' => ['Adres ogłoszenia lub dokumentacji', 'url', 500],
+    ];
+}
+
 function submitInquiry(): never
 {
     sessionStart();
     $data = [];
     $errors = [];
     $return = post('return');
-    if (!preg_match('~^/(?:wycena|kontakt|(?:uslugi|dla-kogo|lokalnie)/[a-z0-9-]+)$~D', $return)) {
+    if (!preg_match('~^/(?:wycena|kontakt|dla-instytucji|(?:uslugi|dla-kogo|lokalnie)/[a-z0-9-]+)?$~D', $return)) {
         $return = '/wycena';
     }
+    $institution = $return === '/dla-instytucji';
     if (str_starts_with($return, '/wycena') && post('type') === 'callback') {
         $return .= '?rozmowa=1';
     }
@@ -195,6 +225,7 @@ function submitInquiry(): never
     }
     foreach (inquiryFields() as $key => [$label, , $limit, $required]) {
         $value = post($key);
+        $required = $required || ($institution && $key === 'company');
         if (($required && $value === '') || mb_strlen($value) > $limit || !mb_check_encoding($value, 'UTF-8')) {
             $errors[] = 'Sprawdź pole „' . $label . '”.';
         }
@@ -209,7 +240,35 @@ function submitInquiry(): never
     if ($data['nip'] !== '' && !preg_match('/^\d{10}$/D', preg_replace('/[ -]/', '', $data['nip']))) {
         $errors[] = 'NIP powinien składać się z 10 cyfr.';
     }
-    $data['type'] = post('type') === 'callback' ? 'callback' : 'quote';
+    $callback = $return === '/wycena?rozmowa=1';
+    $data['type'] = $institution ? 'procurement' : ($callback ? 'callback' : 'quote');
+    if ($institution || ($return === '/wycena' && post('procurement_type') !== '')) {
+        $data['procurement_type'] = post('procurement_type');
+        if (!isset(PROCUREMENT_TYPES[$data['procurement_type']])) {
+            $errors[] = 'Wybierz cel zapytania instytucji.';
+        }
+        foreach (procurementFields() as $key => [$label, , $limit]) {
+            $value = post($key);
+            if (mb_strlen($value) > $limit || !mb_check_encoding($value, 'UTF-8')) {
+                $errors[] = 'Sprawdź pole „' . $label . '”.';
+            }
+            $data[$key] = mb_substr($value, 0, $limit);
+        }
+        $deadline = $data['procedure_deadline'];
+        if ($deadline !== '') {
+            $format = 'Y-m-d\TH:i';
+            $date = DateTimeImmutable::createFromFormat('!' . $format, $deadline, new DateTimeZone('Europe/Warsaw'));
+            if ($date === false || $date->format($format) !== $deadline) {
+                $errors[] = 'Podaj poprawny termin składania ofert.';
+            }
+        }
+        $url = $data['procedure_url'];
+        if ($url !== '' && (!filter_var($url, FILTER_VALIDATE_URL)
+            || !in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true)
+            || parse_url($url, PHP_URL_USER) !== null || parse_url($url, PHP_URL_PASS) !== null)) {
+            $errors[] = 'Podaj poprawny adres ogłoszenia w formacie HTTP lub HTTPS.';
+        }
+    }
     $submittedServices = is_array($_POST['services'] ?? null) ? array_filter($_POST['services'], 'is_string') : [];
     $offeredServices = catalogue()['uslugi'];
     $data['services'] = array_values(array_intersect(array_keys($offeredServices), $submittedServices));
@@ -219,6 +278,9 @@ function submitInquiry(): never
     $data['privacy'] = post('privacy') === 'yes';
     if ($data['type'] === 'quote' && (!$data['services'] || $data['description'] === '')) {
         $errors[] = 'Wybierz przynajmniej jedną usługę i opisz zamówienie.';
+    }
+    if ($institution && $data['description'] === '') {
+        $errors[] = 'Opisz przedmiot zapytania lub wymagane prace.';
     }
     if (!in_array($data['cooperation'], ['one', 'ongoing', 'undecided'], true) || mb_strlen(post('description')) > 5000) {
         $errors[] = 'Sprawdź rodzaj współpracy i długość opisu.';
@@ -248,6 +310,7 @@ function submitInquiry(): never
             keepFile($file, $lead);
         }
         query('INSERT INTO mail_queue (lead_id) VALUES (?)', [$lead]);
+        query('INSERT INTO confirmation_queue (lead_id) VALUES (?)', [$lead]);
         db()->commit();
     } catch (Throwable $error) {
         db()->rollBack();
@@ -263,6 +326,6 @@ function submitInquiry(): never
         $_SESSION['inquiry'] = compact('data', 'errors');
         redirect($return . '#formularz');
     }
-    $_SESSION['inquiry'] = ['sent' => $lead];
+    $_SESSION['inquiry'] = ['sent' => $lead, 'type' => $data['type']];
     redirect($return . '#formularz');
 }

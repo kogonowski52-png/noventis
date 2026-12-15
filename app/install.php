@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-function runMigrations(): void
+function runMigrations(?callable $report = null): void
 {
     appKey();
     query('CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)');
@@ -21,7 +21,11 @@ function runMigrations(): void
                 }
             }
             query('INSERT INTO schema_migrations (version) VALUES (?)', [$version]);
-            echo "Zastosowano $version\n";
+            if ($report === null) {
+                echo "Zastosowano $version\n";
+            } else {
+                $report($version);
+            }
         }
     } finally {
         query("SELECT RELEASE_LOCK(CONCAT('noventis:', DATABASE()))");
@@ -40,7 +44,7 @@ function adminCredentials(string $email, string $password): array
     return [$email, password_hash($password, PASSWORD_DEFAULT)];
 }
 
-function installCheck(): void
+function installPrerequisites(): void
 {
     if (PHP_VERSION_ID < 80300) {
         throw new DomainException('Wymagany jest PHP 8.3 lub nowszy.');
@@ -56,6 +60,14 @@ function installCheck(): void
     if (!is_file(ROOT . '/vendor/autoload.php')) {
         throw new DomainException('Brak zależności Composer. Użyj kompletnej paczki lub uruchom composer install --no-dev.');
     }
+    if (!is_writable(ROOT . '/storage')) {
+        throw new DomainException('Nadaj procesowi PHP prawo zapisu w katalogu storage.');
+    }
+}
+
+function installCheck(bool $report = true): void
+{
+    installPrerequisites();
     appKey();
     if (!str_starts_with(config('DB_DSN'), 'mysql:')) {
         throw new DomainException('Ustaw DSN do istniejącej bazy MySQL lub MariaDB.');
@@ -64,9 +76,13 @@ function installCheck(): void
         || !filter_var(appUrl('/'), FILTER_VALIDATE_URL) || parse_url(appUrl('/'), PHP_URL_HOST) === 'twoja-domena.pl')) {
         throw new DomainException('Ustaw APP_URL na docelową domenę HTTPS.');
     }
-    if (!is_writable(ROOT . '/storage')) {
-        throw new DomainException('Nadaj procesowi PHP prawo zapisu w katalogu storage.');
+    $version = (string) query('SELECT VERSION()')->fetchColumn();
+    $maria = stripos($version, 'MariaDB') !== false;
+    if (!preg_match('/^(?:5\.5\.5-)?(\d+\.\d+\.\d+)/', $version, $match)
+        || version_compare($match[1], $maria ? '10.11.0' : '8.0.0', '<')) {
+        throw new DomainException('Wymagany jest MySQL 8.0+ lub MariaDB 10.11+.');
     }
-    query('SELECT 1');
-    echo "PHP, sterowniki, zależności, katalog danych i połączenie z bazą: OK\n";
+    if ($report) {
+        echo "PHP, sterowniki, zależności, katalog danych i połączenie z bazą: OK\n";
+    }
 }

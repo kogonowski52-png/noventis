@@ -28,11 +28,11 @@ function metadata(string $path, array $item): array
 {
     $canonical = $item['canonical'] ?? '';
     return [
-        'title' => ($item['seo_title'] ?? '') ?: $item['title'] . ' | NOVENTIS PSA',
+        'title' => ($item['seo_title'] ?? '') ?: $item['title'] . ' | ' . COMPANY_BRAND,
         'description' => ($item['seo_description'] ?? '') ?: $item['intro'],
         'canonical' => $canonical !== '' ? (str_starts_with($canonical, '/') ? appUrl($canonical) : $canonical) : appUrl($path),
         'index' => !($item['noindex'] ?? false),
-        'og_title' => ($item['og_title'] ?? '') ?: (($item['seo_title'] ?? '') ?: $item['title'] . ' | NOVENTIS PSA'),
+        'og_title' => ($item['og_title'] ?? '') ?: (($item['seo_title'] ?? '') ?: $item['title'] . ' | ' . COMPANY_BRAND),
         'og_description' => ($item['og_description'] ?? '') ?: (($item['seo_description'] ?? '') ?: $item['intro']),
         'image' => appUrl(imageUrl(($item['og_image'] ?? '') ?: ($item['image'] ?? null))),
     ];
@@ -206,5 +206,5 @@ function validPageFragment(string $path, string $fragment): bool
         || ($path === '/' && in_array($fragment, ['uslugi', 'hero-title', 'services-title', 'audience-title'], true))
         || ($path === '/polityka-prywatnosci' && $fragment === 'formularz-dane')
         || (in_array($fragment, ['formularz', 'form-title'], true)
-            && (in_array($path, ['/kontakt', '/wycena'], true) || preg_match('~^/(?:uslugi|lokalnie|dla-kogo)/~', $path)));
+            && (in_array($path, ['/', '/kontakt', '/wycena', '/dla-instytucji'], true) || preg_match('~^/(?:uslugi|lokalnie|dla-kogo)/~', $path)));
 }
