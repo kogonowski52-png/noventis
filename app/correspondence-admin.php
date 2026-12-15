@@ -76,6 +76,11 @@ function correspondenceAdmin(string $path, string $method, int $adminId): void
 {
     $prospectRoot = '/admin/odbiorcy';
     $mailRoot = '/admin/korespondencja';
+    if (preg_match('~^/admin/korespondencja/rozmowy(?:/|$)~D', $path)) {
+        require_once ROOT . '/app/conversation-admin.php';
+        conversationAdmin($path, $method, $adminId);
+        return;
+    }
     $view = str_starts_with($path, $prospectRoot) ? 'prospects' : 'correspondence';
     $heading = $view === 'prospects' ? 'Baza potencjalnych klientów' : 'Korespondencja handlowa';
     if (!correspondenceReady()) {
@@ -103,6 +108,7 @@ function correspondenceAdmin(string $path, string $method, int $adminId): void
                 $ids = correspondenceRecipientIds(is_array($values) ? $values : []);
                 $fallback = $path . '?' . http_build_query([
                     'odbiorcy' => implode(',', $ids), 'zaproszenie' => correspondenceId(post('request_id')),
+                    'rozmowa' => correspondenceId(post('conversation_id')),
                 ]);
             }
             correspondenceAdminAction($screen, $path, $prospectId, $messageId, $adminId);
@@ -129,21 +135,37 @@ function correspondenceAdmin(string $path, string $method, int $adminId): void
             $ids = correspondenceRecipientIds(is_array($selection) ? $selection : explode(',', correspondenceGet('odbiorcy')));
             $recipients = array_map('prospectById', $ids);
             $requestId = correspondenceId(correspondenceGet('zaproszenie'));
-            if ($requestId && count($ids) !== 1) {
-                throw new DomainException('Odpowiedź na zapytanie ma jednego adresata.');
+            $conversationId = correspondenceId(correspondenceGet('rozmowa'));
+            if ((($requestId || $conversationId) && count($ids) !== 1) || ($requestId && $conversationId)) {
+                throw new DomainException('Wybierz jednego odbiorcę i jedną podstawę wysyłki.');
             }
             $request = $requestId ? prospectRequest($requestId, $ids[0]) : null;
+            $offer = null;
+            if ($conversationId) {
+                if (!conversationsReady()) {
+                    throw new DomainException('Zastosuj migrację rejestru rozmów.');
+                }
+                $offer = conversationById($conversationId);
+                $problem = conversationOfferEligibility($offer, ['prospect_id' => $ids[0]]);
+                if ($problem !== null) {
+                    throw new DomainException($problem);
+                }
+            }
             $templateKey = correspondenceGet('szablon') ?: 'ogolny';
-            $templates = $request ? [] : correspondenceTemplates();
+            $templates = $request || $offer ? [] : correspondenceTemplates();
             $template = $request ? [
                 'subject' => 'Odpowiedź dla {{instytucja}}',
                 'body' => "Dzień dobry,\n\nodpowiadamy na zapytanie dotyczące: {{uslugi}}.\n\n",
-            ] : ($templates[$templateKey] ?? $templates['ogolny']);
-            $heading = $request ? 'Odpowiedź na zapytanie' : 'Przygotuj wiadomości';
+            ] : ($offer ? [
+                'subject' => 'Oferta NOVENTIS dla {{instytucja}}',
+                'body' => "Dzień dobry,\n\nw nawiązaniu do rozmowy przedstawiamy jednorazową ofertę dotyczącą: {{uslugi}}.",
+            ] : ($templates[$templateKey] ?? $templates['ogolny']));
+            $heading = $request ? 'Odpowiedź na zapytanie' : ($offer ? 'Przygotuj jednorazową ofertę' : 'Przygotuj wiadomości');
         } elseif ($screen === 'message') {
             $message = correspondenceMessage($messageId);
             $prospect = prospectById((int) $message['prospect_id']);
             $request = $message['request_id'] === null ? null : prospectRequest((int) $message['request_id'], (int) $prospect['id']);
+            $offer = conversationOfferForMessage($messageId);
             $heading = 'Wiadomość #' . $messageId;
         } elseif ($screen === 'templates') {
             $templates = correspondenceTemplates();
@@ -196,7 +218,8 @@ function correspondenceAdminAction(string $screen, string $path, int $prospectId
         $ids = correspondenceRecipientIds(is_array($values) ? $values : []);
         $batch = post('batch');
         createCorrespondenceDrafts(
-            $ids, correspondenceId(post('request_id')), $batch, array_map('post', ['subject', 'body', 'scope', 'schedule']), $admin
+            $ids, correspondenceId(post('request_id')), $batch, array_map('post', ['subject', 'body', 'scope', 'schedule']),
+            $admin, correspondenceId(post('conversation_id'))
         );
         adminMessage('Zapisano indywidualne szkice. Otwórz każdą wiadomość do sprawdzenia i zatwierdzenia.', '/admin/korespondencja?zestaw=' . $batch);
     }

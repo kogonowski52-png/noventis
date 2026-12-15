@@ -29,15 +29,15 @@ $links = ['/admin' => 'Pulpit', '/admin/zapytania' => 'Zapytania', '/admin/odbio
 <?php else: ?>
 <div class="admin-layout wrap">
     <nav class="admin-nav" aria-label="Panel administracyjny">
-        <?php foreach ($links as $url => $name): ?><a href="<?= h($url) ?>"<?= $path === $url || ($url === '/admin/zapytania' && $view === 'lead') || ($url === '/admin/odbiorcy' && $view === 'prospects') || ($url === '/admin/korespondencja' && $view === 'correspondence') || ($url === '/admin/kampanie' && $view === 'campaigns') ? ' aria-current="page"' : '' ?>><?= h($name) ?></a><?php endforeach ?>
+        <?php foreach ($links as $url => $name): ?><a href="<?= h($url) ?>"<?= $path === $url || ($url === '/admin/zapytania' && $view === 'lead') || ($url === '/admin/odbiorcy' && $view === 'prospects') || ($url === '/admin/korespondencja' && in_array($view, ['correspondence', 'conversations'], true)) || ($url === '/admin/kampanie' && $view === 'campaigns') ? ' aria-current="page"' : '' ?>><?= h($name) ?></a><?php endforeach ?>
         <form method="post" action="/admin/wyloguj"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button class="button button-dark" type="submit">Wyloguj się</button></form>
     </nav>
-    <main class="admin-main<?= in_array($view, ['prospects', 'correspondence', 'campaigns'], true) ? ' correspondence-admin' : '' ?>" id="tresc">
+    <main class="admin-main<?= in_array($view, ['prospects', 'correspondence', 'campaigns', 'conversations'], true) ? ' correspondence-admin' : '' ?>" id="tresc">
     <h1><?= h($heading) ?></h1>
     <?php if ($flash): ?><div role="<?= $flash['error'] ? 'alert' : 'status' ?>" class="notice<?= $flash['error'] ? ' error' : '' ?>"><?= h($flash['message']) ?></div><?php endif ?>
     <?php
     $viewTemplates = ['dashboard' => 'admin-leads', 'leads' => 'admin-leads', 'lead' => 'admin-leads',
-        'upgrade' => 'admin-upgrade', 'campaigns' => 'admin-campaigns', 'prospects' => 'admin-prospects', 'correspondence' => 'admin-correspondence', 'content' => 'admin-content', 'media' => 'admin-content', 'settings' => 'admin-content', 'audit' => 'admin-leads', 'seo' => 'admin-seo'];
+        'upgrade' => 'admin-upgrade', 'campaigns' => 'admin-campaigns', 'prospects' => 'admin-prospects', 'correspondence' => 'admin-correspondence', 'conversations' => 'admin-conversations', 'content' => 'admin-content', 'media' => 'admin-content', 'settings' => 'admin-content', 'audit' => 'admin-leads', 'seo' => 'admin-seo'];
     if (isset($viewTemplates[$view])) {
         require ROOT . '/views/' . $viewTemplates[$view] . '.php';
     } else {

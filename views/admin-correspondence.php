@@ -17,11 +17,13 @@
         $params[] = $batch;
     }
     $where = $clauses ? ' WHERE ' . implode(' AND ', $clauses) : '';
-    $items = query("SELECT * FROM correspondence_messages $where ORDER BY id DESC LIMIT 51 OFFSET $offset", $params)->fetchAll();
+    $offerFlag = conversationsReady() ? ', EXISTS (SELECT 1 FROM conversation_offer_messages l WHERE l.message_id = m.id) AS one_offer' : '';
+    $items = query("SELECT m.* $offerFlag FROM correspondence_messages m $where ORDER BY m.id DESC LIMIT 51 OFFSET $offset", $params)->fetchAll();
 ?>
     <div class="admin-actions">
         <a class="button button-lime" href="/admin/odbiorcy">Wybierz odbiorców</a>
         <a class="button button-dark" href="/admin/korespondencja/szablony">Szablony wiadomości</a>
+        <a class="button button-dark" href="/admin/korespondencja/rozmowy">Rejestr rozmów</a>
     </div>
     <?php if ($control['paused']): ?>
         <p class="notice" role="status"><strong>Korespondencja wstrzymana.</strong> <?= h($control['pause_reason']) ?></p>
@@ -73,7 +75,7 @@
             <table><thead><tr><th scope="col">Temat</th><th scope="col">Adresat</th><th scope="col">Status</th><th scope="col">Termin (PL)</th><th scope="col">Przyjęcie SMTP (PL)</th></tr></thead><tbody>
                 <?php foreach (array_slice($items, 0, 50) as $item): ?>
                     <tr>
-                        <td><a href="/admin/korespondencja/<?= h($item['id']) ?>"><?= h($item['subject']) ?></a><small>#<?= h($item['id']) ?> · <?= $item['request_id'] === null ? 'Informacja handlowa' : 'Odpowiedź na zapytanie' ?></small></td>
+                        <td><a href="/admin/korespondencja/<?= h($item['id']) ?>"><?= h($item['subject']) ?></a><small>#<?= h($item['id']) ?> · <?= !empty($item['one_offer']) ? 'Jednorazowa oferta' : ($item['request_id'] === null ? 'Informacja handlowa' : 'Odpowiedź na zapytanie') ?></small></td>
                         <td><?= h($item['recipient_name']) ?><small><?= h($item['recipient_email']) ?></small></td>
                         <td><?= h(CORRESPONDENCE_STATES[$item['status']]) ?></td>
                         <td><?= h(correspondenceLocal($item['scheduled_at'])) ?></td>
@@ -96,6 +98,8 @@
     <div class="admin-actions"><a href="/admin/odbiorcy">Baza odbiorców</a><a href="/admin/korespondencja">Kolejka i historia</a></div>
     <?php if ($request): ?>
         <p class="notice">Powiązane zapytanie: <?= h($request['reference']) ?> · <?= h($request['received_on']) ?>. Treść odpowiedzi powinna odpowiadać udokumentowanemu zakresowi.</p>
+    <?php elseif ($offer): ?>
+        <p class="notice"><a href="/admin/korespondencja/rozmowy/<?= h($offer['id']) ?>">Zweryfikowana rozmowa</a> · <?= h($offer['conversation_on']) ?>. Jednorazowa oferta musi mieścić się w potwierdzonym zakresie.</p>
     <?php else: ?>
         <form method="get" class="admin-panel admin-actions">
             <input type="hidden" name="odbiorcy" value="<?= h(implode(',', $ids)) ?>">
@@ -109,16 +113,17 @@
         <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
         <input type="hidden" name="batch" value="<?= h($old['batch'] ?? bin2hex(random_bytes(16))) ?>">
         <input type="hidden" name="request_id" value="<?= h($requestId ?: '') ?>">
+        <?php if ($offer): ?><input type="hidden" name="conversation_id" value="<?= h($offer['id']) ?>"><?php endif ?>
         <h2>Odbiorcy i podstawy wysyłki</h2>
         <ul><?php foreach ($recipients as $recipient): ?>
             <li>
                 <input type="hidden" name="recipient[]" value="<?= h($recipient['id']) ?>">
                 <strong><?= h($recipient['name']) ?></strong> · <?= h($recipient['email']) ?> ·
-                <?= h(correspondenceEligibility($recipient, $request) ?? ($request ? 'Otrzymane zapytanie' : 'Aktywna zgoda')) ?>
+                <?= h($offer ? 'Uprawnienie do jednej oferty' : (correspondenceEligibility($recipient, $request) ?? ($request ? 'Otrzymane zapytanie' : 'Aktywna zgoda'))) ?>
             </li>
         <?php endforeach ?></ul>
         <p>W temacie i treści możesz użyć <code>{{instytucja}}</code> i <code>{{uslugi}}</code>. Szkice można edytować osobno przed zatwierdzeniem.</p>
-        <label class="field">Zakres usług<textarea name="scope" aria-label="Zakres usług" required maxlength="1000" rows="3"><?= h($old['scope'] ?? ($request['scope'] ?? correspondenceServices())) ?></textarea></label>
+        <label class="field">Zakres usług<textarea name="scope" aria-label="Zakres usług" required maxlength="1000" rows="3"><?= h($old['scope'] ?? ($request['scope'] ?? $offer['verified_scope'] ?? correspondenceServices())) ?></textarea></label>
         <label class="field">Temat<input name="subject" required maxlength="200" value="<?= h($old['subject'] ?? $template['subject']) ?>"></label>
         <label class="field">Treść<textarea name="body" aria-label="Treść" required maxlength="12000" rows="10"><?= h($old['body'] ?? $template['body']) ?></textarea></label>
         <label class="field">Planowana wysyłka (czas polski)<input type="datetime-local" name="schedule" value="<?= h($old['schedule'] ?? $schedule) ?>" required></label>
@@ -127,7 +132,9 @@
 
 <?php elseif ($screen === 'message'):
     $state = $message['status'];
-    $problem = correspondenceEligibility($prospect, $request);
+    $problem = $offer
+        ? (in_array($state, ['draft', 'queued', 'paused', 'blocked'], true) ? conversationOfferEligibility($offer, $message) : null)
+        : correspondenceEligibility($prospect, $request);
     $activity = query('SELECT * FROM prospect_activity WHERE message_id = ? ORDER BY id DESC LIMIT 100', [$messageId])->fetchAll();
     $attempts = query('SELECT * FROM mail_attempts WHERE message_id = ? ORDER BY id DESC LIMIT 50', [$messageId])->fetchAll();
 ?>
@@ -142,8 +149,9 @@
                 <dt>Nadawca</dt><dd>NOVENTIS PSA – Biuro · <?= h(COMPANY_EMAIL) ?></dd>
                 <dt>Odbiorca</dt><dd><?= h($message['recipient_name']) ?> · <?= h($message['recipient_email']) ?></dd>
                 <dt>Temat</dt><dd><?= h($message['subject']) ?></dd>
-                <dt>Podstawa</dt><dd><?= h($request ? $request['reference'] : 'Zgoda na informację handlową') ?></dd>
+                <dt>Podstawa</dt><dd><?php if ($offer): ?><a href="/admin/korespondencja/rozmowy/<?= h($offer['id']) ?>">Jednorazowa oferta po rozmowie</a><?php else: ?><?= h($request ? $request['reference'] : 'Zgoda na informację handlową') ?><?php endif ?></dd>
                 <?php if ($request): ?><dt>Zakres zapytania</dt><dd><?= h($request['scope']) ?></dd><?php endif ?>
+                <?php if ($offer && $offer['verified_scope'] !== null): ?><dt>Potwierdzony zakres rozmowy</dt><dd><?= h($offer['verified_scope']) ?></dd><?php endif ?>
                 <dt>Status</dt><dd><?= h(CORRESPONDENCE_STATES[$state]) ?></dd>
                 <dt>Termin (PL)</dt><dd><?= h(correspondenceLocal($message['scheduled_at'])) ?></dd>
                 <?php if ($message['accepted_at']): ?><dt>Przyjęcie SMTP (PL)</dt><dd><?= h(correspondenceLocal($message['accepted_at'])) ?></dd><?php endif ?>
@@ -171,7 +179,7 @@
                     <form method="post" class="correspondence-request">
                         <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
                         <input type="hidden" name="revision" value="<?= h($message['revision']) ?>">
-                        <label class="choice"><input type="checkbox" name="reviewed" value="yes" required> Sprawdzono adresata, podgląd zapisanej treści i podstawę wysyłki.</label>
+                        <label class="choice"><input type="checkbox" name="reviewed" value="yes" required> <?= $offer ? 'Sprawdzono adresata i zgodność zapisanej treści z potwierdzonym zakresem jednorazowej oferty.' : 'Sprawdzono adresata, podgląd zapisanej treści i podstawę wysyłki.' ?></label>
                         <button class="button button-lime" name="action" value="approve">Zatwierdź do wysyłki</button>
                     </form>
                 <?php endif ?>

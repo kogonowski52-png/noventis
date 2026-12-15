@@ -2,6 +2,8 @@
 
 Na hostingu bez CRON-u skorzystaj z panelu lub zewnętrznego harmonogramu HTTPS. [Instrukcja kampanii i kolejki](KAMPANIE.md)
 
+Import sześciokolumnowy i weryfikacja uprawnień po rozmowie są dostępne w rejestrze rozmów. [Instrukcja rejestru i aktualizacji przez FTP](REJESTR-ROZMOW.md)
+
 ## Aktualizacja przez FTP
 
 1. Wykonaj kopię plików i bazy. Rozpakuj paczkę aktualizacyjną i nadpisz pliki

@@ -61,10 +61,18 @@ function recoverCorrespondenceAttempt(): void
     }
 }
 
-function claimCorrespondenceAttempt(int $id): int
+function claimCorrespondenceAttempt(int $id, ?array $offer = null): int
 {
     db()->beginTransaction();
     try {
+        if ($offer !== null) {
+            // Zużycie uprawnienia i rozpoczęcie próby SMTP muszą być zapisane razem.
+            query(
+                'INSERT INTO conversation_offer_uses (prospect_id, conversation_on, conversation_id, message_id, attempted_at)
+                 VALUES (?, ?, ?, ?, UTC_TIMESTAMP())',
+                [$offer['prospect_id'], $offer['conversation_on'], $offer['id'], $id]
+            );
+        }
         query("UPDATE correspondence_messages SET status = 'sending', revision = revision + 1 WHERE id = ?", [$id]);
         $attempt = recordMailAttempt('correspondence', $id);
         db()->commit();
@@ -147,8 +155,9 @@ function processCorrespondenceQueue(int $limit, callable $report): array
             $id = (int) $item['id'];
             $recipient = prospectById((int) $item['prospect_id']);
             $request = $item['request_id'] === null ? null : prospectRequest((int) $item['request_id'], (int) $recipient['id']);
-            $reason = correspondenceEligibility($recipient, $request);
-            if ($reason === null && $request === null && (string) $recipient['consent_id'] !== (string) $item['consent_id']) {
+            $offer = conversationOfferForMessage($id);
+            $reason = $offer ? conversationOfferEligibility($offer, $item, true) : correspondenceEligibility($recipient, $request);
+            if ($reason === null && !$offer && $request === null && (string) $recipient['consent_id'] !== (string) $item['consent_id']) {
                 $reason = 'Po zatwierdzeniu zmienił się wpis zgody. Ponownie przejrzyj wiadomość.';
             }
             if ($reason !== null) {
@@ -160,7 +169,7 @@ function processCorrespondenceQueue(int $limit, callable $report): array
             }
 
             $attempted++;
-            if (!sendCorrespondence($item, claimCorrespondenceAttempt($id))) {
+            if (!sendCorrespondence($item, claimCorrespondenceAttempt($id, $offer))) {
                 $report("Wstrzymano korespondencję po problemie SMTP przy wiadomości #$id.", true);
                 return [$attempted, true];
             }

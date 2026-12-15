@@ -80,6 +80,7 @@
     <div class="admin-actions">
         <a href="/admin/odbiorcy">Baza potencjalnych klientów</a>
         <?php if ($existing): ?><a class="button button-lime" href="/admin/korespondencja/szkice?odbiorcy=<?= h($prospectId) ?>">Przygotuj wiadomość</a><?php endif ?>
+        <?php if ($existing && conversationsReady()): ?><a href="/admin/korespondencja/rozmowy?<?= h(http_build_query(['szukaj' => $prospect['email']])) ?>">Rozmowy z odbiorcą</a><?php endif ?>
     </div>
     <form method="post" class="admin-panel field-grid">
         <h2 class="field-full"><?= $existing ? 'Dane odbiorcy' : 'Nowy odbiorca' ?></h2>

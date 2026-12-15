@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/prospects.php';
+require_once __DIR__ . '/conversations.php';
 
 const CORRESPONDENCE_STATES = [
     'draft' => 'Szkic',
@@ -109,10 +110,21 @@ function correspondenceBody(array $item): string
     return $body;
 }
 
-function createCorrespondenceDrafts(array $recipients, int $requestId, string $batch, array $fields, int $admin): void
+function createCorrespondenceDrafts(array $recipients, int $requestId, string $batch, array $fields, int $admin, int $conversationId = 0): void
 {
-    if (!$recipients || count($recipients) > 50 || !preg_match('/^[a-f0-9]{32}$/D', $batch) || ($requestId && count($recipients) !== 1)) {
-        throw new DomainException('Wybierz od 1 do 50 odbiorców. Odpowiedź na zapytanie ma jednego adresata.');
+    if (!$recipients || count($recipients) > 50 || !preg_match('/^[a-f0-9]{32}$/D', $batch)
+        || (($requestId || $conversationId) && count($recipients) !== 1) || ($requestId && $conversationId)) {
+        throw new DomainException('Wybierz od 1 do 50 odbiorców. Odpowiedź i oferta jednorazowa mają jednego adresata i jedną podstawę.');
+    }
+    if ($conversationId) {
+        if (!conversationsReady()) {
+            throw new DomainException('Zastosuj migrację rejestru rozmów.');
+        }
+        $offer = conversationById($conversationId);
+        $problem = conversationOfferEligibility($offer, ['prospect_id' => $recipients[0]]);
+        if ($problem !== null) {
+            throw new DomainException($problem);
+        }
     }
     [$subject, $body, $services, $schedule] = $fields;
     $subject = correspondenceText($subject, 'Temat', 200);
@@ -130,12 +142,18 @@ function createCorrespondenceDrafts(array $recipients, int $requestId, string $b
             $values = ['{{instytucja}}' => $recipient['name'], '{{uslugi}}' => $services];
             $personalSubject = correspondenceText(strtr($subject, $values), 'Temat po personalizacji', 200);
             $personalBody = correspondenceText(strtr($body, $values), 'Treść po personalizacji', 12000, true);
-            query(
+            $insert = query(
                 'INSERT INTO correspondence_messages
                  (batch_key, prospect_id, request_id, recipient_name, recipient_email, subject, body, scheduled_at, created_at, created_by)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), ?) ON DUPLICATE KEY UPDATE id = correspondence_messages.id',
                 [$batch, $id, $requestId ?: null, $recipient['name'], $recipient['email'], $personalSubject, $personalBody, $schedule, $admin]
             );
+            if ($conversationId && $insert->rowCount() === 1) {
+                query(
+                    'INSERT INTO conversation_offer_messages (message_id, conversation_id) VALUES (?, ?)',
+                    [(int) db()->lastInsertId(), $conversationId]
+                );
+            }
         }
         db()->commit();
     } finally {
@@ -181,14 +199,26 @@ function approveCorrespondence(int $id, int $revision, int $admin): void
         }
         $recipient = prospectById((int) $item['prospect_id']);
         $request = $item['request_id'] === null ? null : prospectRequest((int) $item['request_id'], (int) $recipient['id']);
-        $problem = correspondenceEligibility($recipient, $request);
+        $offer = conversationOfferForMessage($id);
+        $problem = $offer ? conversationOfferEligibility($offer, $item) : correspondenceEligibility($recipient, $request);
         if ($problem !== null) {
             throw new DomainException($problem);
+        }
+        if ($offer) {
+            if (query(
+                "SELECT 1 FROM conversation_offer_messages l JOIN prospect_conversations c ON c.id = l.conversation_id
+                 JOIN correspondence_messages m ON m.id = l.message_id
+                 WHERE c.prospect_id = ? AND c.conversation_on = ? AND m.id <> ? AND m.status IN ('queued', 'paused') LIMIT 1",
+                [$offer['prospect_id'], $offer['conversation_on'], $id]
+            )->fetchColumn()) {
+                throw new DomainException('Dla tego adresu i daty rozmowy zatwierdzono już jednorazową ofertę.');
+            }
+            query('UPDATE conversation_offer_messages SET approved_revision = ? WHERE message_id = ?', [$offer['revision'], $id]);
         }
         query(
             "UPDATE correspondence_messages SET status = 'queued', approved_by = ?, approved_at = UTC_TIMESTAMP(),
              consent_id = ?, last_error = NULL, revision = revision + 1 WHERE id = ?",
-            [$admin, $request === null ? $recipient['consent_id'] : null, $id]
+            [$admin, $request === null && !$offer ? $recipient['consent_id'] : null, $id]
         );
         prospectActivity((int) $recipient['id'], $id, 'approved', 'Zatwierdzono indywidualną treść i termin wysyłki.', $admin);
     });
