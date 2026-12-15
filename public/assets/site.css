@@ -1062,7 +1062,7 @@ dialog > a {
     display: none;
   }
 }
-@media (max-width: 1320px) {
+@media (max-width: 1400px) {
   :root {
     --header: 62px;
   }
