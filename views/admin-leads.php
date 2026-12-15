@@ -61,6 +61,9 @@ if ($view === 'dashboard'):
             <dt>Opis</dt><dd><?= nl2br(h($data['description'])) ?></dd>
             <dt>Informacja RODO</dt><dd><?= !empty($data['privacy']) ? 'Potwierdzono' : '—' ?> <?= h($data['privacy_notice'] ?? '') ?></dd>
         </dl>
+        <?php if (in_array($data['type'] ?? 'quote', ['quote', 'procurement'], true) && filter_var($data['email'] ?? '', FILTER_VALIDATE_EMAIL)): ?>
+            <p><a href="/admin/odbiorcy/nowy?zapytanie=<?= h($lead['id']) ?>">Przygotuj odpowiedź w korespondencji</a></p>
+        <?php endif ?>
         <h3>Załączniki</h3>
         <?php if (!$files): ?><p>Brak załączników.</p><?php else: ?><ul class="attachment-list">
             <?php foreach ($files as $file): ?><li><a href="/admin/zalaczniki/<?= h($file['id']) ?>"><?= h($file['original_name']) ?></a> (<?= h((int) ceil($file['size_bytes'] / 1024)) ?> KB)</li><?php endforeach ?>

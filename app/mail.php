@@ -9,10 +9,10 @@ function smtpSetting(string $name, string $fallback = ''): string
     return (settings()[strtolower($name)] ?? '') ?: (config($name) ?: $fallback);
 }
 
-function smtpMailer(): PHPMailer
+function smtpMailer(?string $sender = null, string $senderName = COMPANY_NAME): PHPMailer
 {
     $host = smtpSetting('SMTP_HOST');
-    $from = smtpSetting('SMTP_FROM');
+    $from = $sender ?? smtpSetting('SMTP_FROM');
     if ($host === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
         throw new DomainException('Ustaw host SMTP i poprawny adres nadawcy.');
     }
@@ -28,7 +28,7 @@ function smtpMailer(): PHPMailer
     $mail->SMTPAuth = $mail->Username !== '';
     $mail->Password = config('SMTP_PASSWORD');
     $mail->CharSet = 'UTF-8';
-    $mail->setFrom($from, COMPANY_NAME);
+    $mail->setFrom($from, $senderName);
     return $mail;
 }
 

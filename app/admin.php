@@ -66,6 +66,11 @@ function admin(string $path, string $method): void
     if (!$adminId) {
         redirect('/admin');
     }
+    if (preg_match('~^/admin/(odbiorcy|korespondencja)(?:/|$)~D', $path)) {
+        require_once ROOT . '/app/correspondence-admin.php';
+        correspondenceAdmin($path, $method, $adminId);
+        return;
+    }
     if ($method === 'POST') {
         handleAdminAction($path, $adminId);
     }

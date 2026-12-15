@@ -265,3 +265,39 @@ td a,
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+.correspondence-admin > .admin-panel + .admin-panel,
+.correspondence-admin > .correspondence-columns + .admin-panel,
+.correspondence-admin > .admin-panel + .correspondence-columns,
+.correspondence-admin > .correspondence-columns + .correspondence-columns {
+  margin-top: 14px;
+}
+.correspondence-columns > .admin-panel {
+  overflow-wrap: anywhere;
+}
+.correspondence-request {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #d5dddd;
+}
+.correspondence-body {
+  padding: 14px;
+  background: #edf2f2;
+  border-radius: 6px;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.correspondence-events {
+  padding-left: 22px;
+}
+.correspondence-events li + li {
+  margin-top: 12px;
+}
+.correspondence-events small {
+  margin: 0 6px;
+  color: var(--muted);
+}
+.correspondence-admin code {
+  overflow-wrap: anywhere;
+}

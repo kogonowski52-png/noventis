@@ -38,6 +38,8 @@ na maszynie deweloperskiej.
 
 ## Aktualizacja bez utraty danych
 
+Instrukcja [korespondencji handlowej i migracji 2.1.0](KORESPONDENCJA.md) opisuje limity SMTP, obsługę zgód i uruchamianie kolejki.
+
 1. W panelu hostingu wyeksportuj bazę do pliku SQL. Pobierz całą prywatną
    konfigurację i `storage/`, włącznie z załącznikami. Przechowuj kopie poza
    katalogiem WWW i ogranicz dostęp.
