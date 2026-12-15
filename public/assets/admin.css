@@ -301,3 +301,17 @@ td a,
 .correspondence-admin code {
   overflow-wrap: anywhere;
 }
+
+.campaign-preview {
+  width: 100%;
+  min-height: 340px;
+  border: 1px solid #d5dddd;
+  border-radius: 6px;
+  background: white;
+}
+.campaign-editor-tools {
+  margin-bottom: 12px;
+}
+[data-campaign-editor] textarea {
+  font-family: ui-monospace, monospace;
+}

@@ -124,16 +124,17 @@ function sendCorrespondence(array $item, int $attempt): bool
     return $error === null;
 }
 
-function processCorrespondenceQueue(): bool
+function processCorrespondenceQueue(int $limit, callable $report): array
 {
-    for ($i = 0; $i < 5; $i++) {
+    $attempted = 0;
+    for ($i = 0; $i < $limit; $i++) {
         if (!mailQueueLock(0)) {
-            return true;
+            return [$attempted, false];
         }
         try {
             recoverCorrespondenceAttempt();
             if ((int) correspondenceControl()['paused'] || correspondenceQuota() === 0) {
-                return true;
+                return [$attempted, false];
             }
             $item = query(
                 "SELECT * FROM correspondence_messages
@@ -141,7 +142,7 @@ function processCorrespondenceQueue(): bool
                  AND scheduled_at <= UTC_TIMESTAMP() ORDER BY scheduled_at, id LIMIT 1"
             )->fetch();
             if (!$item) {
-                return true;
+                return [$attempted, false];
             }
             $id = (int) $item['id'];
             $recipient = prospectById((int) $item['prospect_id']);
@@ -158,14 +159,15 @@ function processCorrespondenceQueue(): bool
                 continue;
             }
 
+            $attempted++;
             if (!sendCorrespondence($item, claimCorrespondenceAttempt($id))) {
-                fwrite(STDERR, "Wstrzymano korespondencję po problemie SMTP przy wiadomości #$id.\n");
-                return false;
+                $report("Wstrzymano korespondencję po problemie SMTP przy wiadomości #$id.", true);
+                return [$attempted, true];
             }
-            echo "SMTP przyjął wiadomość #$id.\n";
+            $report("SMTP przyjął wiadomość #$id.", false);
         } finally {
             mailQueueUnlock();
         }
     }
-    return true;
+    return [$attempted, false];
 }

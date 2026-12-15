@@ -26,6 +26,10 @@ try {
         webInstall($method);
         exit;
     }
+    if ($path === '/api/kolejka-pocztowa') {
+        require ROOT . '/app/mail-scheduler.php';
+        mailSchedulerEndpoint($method);
+    }
     securityHeaders();
     if ($path === '/admin' || str_starts_with($path, '/admin/')) {
         admin($path, $method);

@@ -1,5 +1,7 @@
 # Korespondencja handlowa NOVENTIS24 2.1.0
 
+Na hostingu bez CRON-u skorzystaj z panelu lub zewnętrznego harmonogramu HTTPS. [Instrukcja kampanii i kolejki](KAMPANIE.md)
+
 ## Aktualizacja przez FTP
 
 1. Wykonaj kopię plików i bazy. Rozpakuj paczkę aktualizacyjną i nadpisz pliki
