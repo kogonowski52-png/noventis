@@ -48,7 +48,6 @@ function headerView(string $path, array $items): void
     <header class="site-header<?= $path === '/' ? ' over-hero' : '' ?>">
         <div class="head-inner">
             <?php brand() ?>
-            <span class="tagline">Obsługa nieruchomości<br>i usługi techniczne</span>
             <button type="button" class="menu-toggle" aria-controls="main-nav" aria-expanded="false"><span>Menu</span><?= icon('menu') ?></button>
             <nav id="main-nav" class="site-nav" aria-label="Menu główne">
                 <?php

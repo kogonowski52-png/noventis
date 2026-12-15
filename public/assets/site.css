@@ -143,14 +143,6 @@ button {
 .head-inner > .brand {
   margin-left: clamp(0px, 0.9vw, 15px);
 }
-.tagline {
-  font-size: clamp(10px, 0.82vw, 13px);
-  line-height: 1.35;
-  text-transform: uppercase;
-  white-space: nowrap;
-  border-left: 1px solid #ffffff65;
-  padding-left: clamp(12px, 1.8vw, 31px);
-}
 .site-nav {
   display: flex;
   align-items: center;
@@ -159,7 +151,7 @@ button {
   height: 100%;
   margin: auto;
   font-size: 13px;
-  white-space: nowrap;
+  min-width: 0;
 }
 .site-nav > a,
 .nav-trigger {
@@ -167,6 +159,7 @@ button {
   display: flex;
   align-items: center;
   position: relative;
+  overflow-wrap: anywhere;
 }
 .site-nav > a[aria-current]::after {
   content: "";
@@ -979,11 +972,6 @@ dialog > a {
     padding-block: 34px;
   }
 }
-@media (max-width: 1580px) {
-  .tagline {
-    display: none;
-  }
-}
 @media (max-width: 1250px) {
   .hero-panel {
     margin-right: 0;
@@ -1065,9 +1053,6 @@ dialog > a {
 @media (max-width: 1400px) {
   :root {
     --header: 62px;
-  }
-  .tagline {
-    display: none;
   }
   .head-inner > .brand {
     margin: 0;
