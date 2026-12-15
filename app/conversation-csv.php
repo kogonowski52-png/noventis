@@ -119,6 +119,11 @@ function conversationSelection(array $filters): array
         $conditions[] = 'c.review_state = ?';
         $params[] = $filters['weryfikacja'];
     }
+    if (!empty($filters['kategoria'])) {
+        $placeholders = implode(', ', array_fill(0, count($filters['kategoria']), '?'));
+        $conditions[] = "p.category IN ($placeholders)";
+        array_push($params, ...$filters['kategoria']);
+    }
     foreach (['od' => '>=', 'do' => '<='] as $date => $operator) {
         if ($filters[$date] !== '') {
             $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $filters[$date]);

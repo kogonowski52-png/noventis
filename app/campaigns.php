@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once ROOT . '/app/correspondence.php';
 require_once ROOT . '/app/campaign-html.php';
+require_once ROOT . '/app/conversation-campaigns.php';
 
 const CAMPAIGN_TEST_ADDRESS = 'kogonowski52@gmail.com';
 const CAMPAIGN_INTERVALS = [5, 10, 15, 30, 60];
@@ -31,7 +32,14 @@ function campaignById(int $id): array
         throw new DomainException('Kampania jest niedostępna.');
     }
     $row['audience'] = json_decode($row['audience'], true, flags: JSON_THROW_ON_ERROR);
-    return $row;
+    return $row + (offerCampaignsReady()
+        ? (query('SELECT weekday_mask, offer_scope FROM conversation_campaigns WHERE campaign_id = ?', [$id])->fetch() ?: [])
+        : []);
+}
+
+function campaignDeliveryTable(array $campaign): string
+{
+    return isset($campaign['weekday_mask']) ? 'conversation_campaign_deliveries' : 'campaign_deliveries';
 }
 
 function campaignAudience(array $categories, string $locality, string $distance): array
@@ -82,7 +90,7 @@ function campaignAudienceCounts(array $audience): array
     )->fetch();
 }
 
-function saveCampaign(int $id, int $revision, array $fields, array $categories, bool $logo, int $admin): int
+function saveCampaign(int $id, int $revision, array $fields, array $categories, bool $logo, int $admin, ?array $offer = null): int
 {
     [$name, $subject, $html, $locality, $distance, $start, $from, $to, $interval] = $fields;
     $name = correspondenceText($name, 'Nazwa kampanii', 150);
@@ -95,19 +103,27 @@ function saveCampaign(int $id, int $revision, array $fields, array $categories, 
             throw new DomainException('Podaj poprawne godziny wysyłki.');
         }
     }
-    if (!in_array($interval, array_map('strval', CAMPAIGN_INTERVALS), true)) {
+    if (!in_array($interval, array_map('strval', $offer ? OFFER_CAMPAIGN_INTERVALS : CAMPAIGN_INTERVALS), true)) {
         throw new DomainException('Wybierz dostępny odstęp wysyłki.');
     }
     $values = [$name, $subject, $html, (int) $logo, $audience, $start, $start, $from, $to, (int) $interval];
-    if (!$id) {
-        query(
-            'INSERT INTO email_campaigns (name, subject, html, logo, audience, starts_at, next_at, window_start, window_end,
-             interval_minutes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
-            [...$values, $admin]
-        );
-        return (int) db()->lastInsertId();
-    }
-    correspondenceChange(static function () use ($values, $id, $revision): void {
+    return correspondenceChange(static function () use ($values, $id, $revision, $admin, $offer): int {
+        if (!$id) {
+            query(
+                'INSERT INTO email_campaigns (name, subject, html, logo, audience, starts_at, next_at, window_start, window_end,
+                 interval_minutes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+                [...$values, $admin]
+            );
+            $saved = (int) db()->lastInsertId();
+            if ($offer) {
+                query(
+                    'INSERT INTO conversation_campaigns (campaign_id, weekday_mask, offer_scope) VALUES (?, ?, ?)',
+                    [$saved, $offer['weekdays'], $offer['scope']]
+                );
+                offerCampaignSaveAudience($saved, $offer['selection']);
+            }
+            return $saved;
+        }
         $changed = query(
             "UPDATE email_campaigns SET name = ?, subject = ?, html = ?, logo = ?, audience = ?, starts_at = ?, next_at = ?,
              window_start = ?, window_end = ?, interval_minutes = ?, revision = revision + 1, updated_at = UTC_TIMESTAMP()
@@ -116,8 +132,11 @@ function saveCampaign(int $id, int $revision, array $fields, array $categories, 
         if (!$changed) {
             throw new DomainException('Kampania zmieniła się od otwarcia. Edytować można aktualny szkic.');
         }
+        if ($offer) {
+            query('UPDATE conversation_campaigns SET weekday_mask = ?, offer_scope = ? WHERE campaign_id = ?', [$offer['weekdays'], $offer['scope'], $id]);
+        }
+        return $id;
     });
-    return $id;
 }
 
 function changeCampaign(int $id, int $revision, string $action, int $admin): void
@@ -140,7 +159,9 @@ function changeCampaign(int $id, int $revision, string $action, int $admin): voi
             throw new DomainException('Ta operacja jest niedostępna dla obecnego statusu kampanii.');
         }
 
-        if ($next === 'approved') {
+        if ($next === 'approved' && isset($campaign['weekday_mask'])) {
+            offerCampaignApprove($campaign, $admin);
+        } elseif ($next === 'approved') {
             $matched = campaignAudienceCounts($campaign['audience'])['matched'];
             [$sql, $params] = campaignSelection($campaign['audience'], true);
             $count = query(
@@ -154,7 +175,8 @@ function changeCampaign(int $id, int $revision, string $action, int $admin): voi
             query('UPDATE email_campaigns SET audience_count = ?, approved_by = ?, approved_at = UTC_TIMESTAMP() WHERE id = ?', [$matched, $admin, $id]);
         }
         if ($next === 'cancelled') {
-            query("UPDATE campaign_deliveries SET status = 'cancelled' WHERE campaign_id = ? AND status = 'pending'", [$id]);
+            $table = campaignDeliveryTable($campaign);
+            query("UPDATE $table SET status = 'cancelled' WHERE campaign_id = ? AND status IN ('pending', 'selected')", [$id]);
         }
         query(
             'UPDATE email_campaigns SET status = ?, pause_reason = ?, revision = revision + 1, updated_at = UTC_TIMESTAMP() WHERE id = ?',

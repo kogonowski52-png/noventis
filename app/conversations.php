@@ -29,6 +29,14 @@ function conversationsReady(): bool
     )->fetchColumn();
 }
 
+function offerCampaignsReady(): bool
+{
+    static $ready;
+    return $ready ??= conversationsReady() && (bool) query(
+        "SELECT 1 FROM schema_migrations WHERE version = '008_one_off_campaigns.sql'"
+    )->fetchColumn();
+}
+
 function conversationFields(array $input): array
 {
     [$email, $date, $status, $person, $scope, $notes] = array_map('trim', $input);
@@ -183,13 +191,21 @@ function verifyConversation(int $id, int $revision, string $decision, string $sc
             );
             $consent = (int) db()->lastInsertId();
         }
-        query(
-            'UPDATE prospect_conversations SET review_state = ?, verified_scope = ?, review_evidence = ?, reviewed_by = ?,
-             reviewed_at = UTC_TIMESTAMP(), marketing_consent_id = ?, revision = revision + 1, updated_at = UTC_TIMESTAMP() WHERE id = ?',
-            [$decision, $scope, $evidence, $admin, $consent, $id]
-        );
-        conversationEvent(conversationById($id), 'review', $admin);
+        recordConversationReview($row, $decision, $scope, $evidence, $admin, $consent);
     });
+}
+
+function recordConversationReview(array $row, string $decision, ?string $scope, string $evidence, int $admin, ?int $consent = null): void
+{
+    query(
+        'UPDATE prospect_conversations SET review_state = ?, verified_scope = ?, review_evidence = ?, reviewed_by = ?,
+         reviewed_at = UTC_TIMESTAMP(), marketing_consent_id = ?, revision = revision + 1, updated_at = UTC_TIMESTAMP() WHERE id = ?',
+        [$decision, $scope, $evidence, $admin, $consent, $row['id']]
+    );
+    $snapshot = array_replace($row, [
+        'review_state' => $decision, 'verified_scope' => $scope, 'review_evidence' => $evidence, 'marketing_consent_id' => $consent,
+    ]);
+    conversationEvent($snapshot, 'review', $admin);
 }
 
 function resetConversation(int $id, int $revision, int $admin): void
@@ -217,7 +233,10 @@ function conversationOfferAvailability(array $row): ?string
     }
     if ($row['used_message'] !== null || query(
         'SELECT 1 FROM conversation_offer_uses WHERE prospect_id = ? AND conversation_on = ?', [$row['prospect_id'], $row['conversation_on']]
-    )->fetchColumn()) {
+    )->fetchColumn() || (offerCampaignsReady() && query(
+        'SELECT 1 FROM conversation_campaign_uses WHERE conversation_id = ? OR (prospect_id = ? AND conversation_on = ?) LIMIT 1',
+        [$row['id'], $row['prospect_id'], $row['conversation_on']]
+    )->fetchColumn())) {
         return 'Jednorazową ofertę z tej rozmowy wykorzystano już przy próbie SMTP.';
     }
     if (query(

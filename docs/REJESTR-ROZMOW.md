@@ -1,5 +1,7 @@
 # Rejestr rozmów NOVENTIS24 2.3.0
 
+W wersji 2.4.0 rejestr obsługuje wspólny wybór, zbiorczą weryfikację i kampanie jednorazowych ofert. [Instrukcja kampanii jednorazowych](KAMPANIE-JEDNORAZOWE.md)
+
 ## Aktualizacja przez FTP na home.pl
 
 1. Wykonaj kopię plików i eksport całej bazy w panelu hostingu lub w phpMyAdmin. Zapisz kopie poza katalogiem publicznym.

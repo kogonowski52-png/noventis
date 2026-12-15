@@ -12,6 +12,11 @@
         <div class="field-grid">
             <label class="field">E-mail lub nazwa odbiorcy<input name="szukaj" value="<?= h($filters['szukaj']) ?>" maxlength="160"></label>
             <label class="field">Status deklaracji<input name="status" value="<?= h($filters['status']) ?>" maxlength="160"></label>
+            <label class="field">Kategorie odbiorców<select name="kategoria[]" multiple size="4">
+                <?php foreach (PROSPECT_CATEGORIES as $key => $label): ?>
+                    <option value="<?= h($key) ?>" <?= in_array($key, $filters['kategoria'], true) ? 'selected' : '' ?>><?= h($label) ?></option>
+                <?php endforeach ?>
+            </select><small>Pusty wybór obejmuje wszystkie kategorie.</small></label>
             <label class="field">Weryfikacja<select name="weryfikacja">
                 <option value="">Wszystkie wpisy</option>
                 <?php foreach (CONVERSATION_STATES as $key => $label): ?>
@@ -28,10 +33,27 @@
         </div>
     </form>
     <?php if ($items): ?>
+        <?php $bulkEnabled = offerCampaignsReady(); ?>
+        <?php if ($bulkEnabled): ?>
+            <form method="post">
+                <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+                <div class="admin-panel">
+                    <label class="field">Zakres zaznaczenia<select name="selection_mode">
+                        <option value="marked">Zaznaczone wpisy</option>
+                        <option value="page">Wszystkie widoczne wpisy</option>
+                        <option value="filtered">Wszystkie wyniki aktualnego filtrowania</option>
+                    </select></label>
+                    <div class="admin-actions">
+                        <button class="button button-dark" name="action" value="select-verify">Zweryfikuj zbiorczo</button>
+                        <button class="button button-lime" name="action" value="select-campaign">Nowa kampania jednorazowych ofert</button>
+                    </div>
+                </div>
+        <?php endif ?>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Rejestr rozmów">
-            <table><thead><tr><th scope="col">Data rozmowy</th><th scope="col">Odbiorca</th><th scope="col">Status deklaracji</th><th scope="col">Weryfikacja</th></tr></thead><tbody>
+            <table><thead><tr><?php if ($bulkEnabled): ?><th scope="col">Wybór</th><?php endif ?><th scope="col">Data rozmowy</th><th scope="col">Odbiorca</th><th scope="col">Status deklaracji</th><th scope="col">Weryfikacja</th></tr></thead><tbody>
                 <?php foreach (array_slice($items, 0, 50) as $item): ?>
                     <tr>
+                        <?php if ($bulkEnabled): ?><td><input type="checkbox" name="conversation[]" value="<?= h($item['id']) ?>" aria-label="Zaznacz wpis <?= h($item['id']) ?>, <?= h($item['email']) ?>"></td><?php endif ?>
                         <td><a href="<?= h(CONVERSATIONS_ROUTE . '/' . $item['id']) ?>"><?= h($item['conversation_on']) ?> · wpis #<?= h($item['id']) ?></a></td>
                         <td><?= h($item['name']) ?><small><?= h($item['email']) ?></small></td>
                         <td><?= h($item['declared_status']) ?></td>
@@ -40,12 +62,45 @@
                 <?php endforeach ?>
             </tbody></table>
         </div>
+        <?php if ($bulkEnabled): ?></form><?php else: ?>
+            <p class="notice">Zbiorcza obsługa wymaga migracji 008. <a href="/admin/aktualizacja">Aktualizacja bazy danych</a></p>
+        <?php endif ?>
     <?php else: ?><p class="notice">Brak rozmów pasujących do filtrów.</p><?php endif ?>
     <?php if ($page > 1 || count($items) > 50): ?>
         <nav class="admin-actions pagination" aria-label="Strony rejestru rozmów">
             <?php if ($page > 1): ?><a href="?<?= h(http_build_query($filters + ['strona' => $page - 1])) ?>">Poprzednia</a><?php endif ?>
             <?php if (count($items) > 50): ?><a href="?<?= h(http_build_query($filters + ['strona' => $page + 1])) ?>">Następna</a><?php endif ?>
         </nav>
+    <?php endif ?>
+
+<?php elseif ($screen === 'batch'):
+    $reviewable = array_filter($rows, static fn(array $row): bool => $row['review_state'] === 'pending'
+        && (int) $row['revision'] === (int) $batch['ids'][$row['id']] && offerCandidateProblem($row) === null);
+?>
+    <section class="admin-panel">
+        <h2>Weryfikacja jednorazowych ofert</h2>
+        <p>Wybrano <?= h(count($batch['ids'])) ?> wpisów. Do sprawdzenia <?= h(count($reviewable)) ?>.</p>
+        <?php if ($reviewable): ?>
+            <p>Użyj wspólnego zakresu i podaj odniesienie do wykazu, który pozwala odnaleźć dokumentację dla każdego adresu i daty rozmowy. Sprawdź każdy wpis z uwzględnieniem kanału e-mail i zakresu oferty.</p>
+            <form method="post">
+                <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+                <input type="hidden" name="selection_token" value="<?= h($token) ?>">
+                <label class="field">Wspólny potwierdzony zakres oferty<textarea name="verified_scope" rows="3" maxlength="1000" required></textarea></label>
+                <label class="field">Wykaz dokumentacji<textarea name="evidence" rows="4" maxlength="1000" required></textarea></label>
+                <label class="choice"><input type="checkbox" name="verified" value="yes" required> Dokumentacja każdego wpisu do sprawdzenia obejmuje jedną ofertę e-mail na ten adres we wskazanym zakresie.</label>
+                <button class="button button-lime" name="action" value="verify-selection">Zatwierdź udokumentowane uprawnienia</button>
+            </form>
+        <?php endif ?>
+    </section>
+    <?php if ($reviewable): ?>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Wpisy do weryfikacji">
+            <table><thead><tr><th scope="col">Rozmowa</th><th scope="col">Adres e-mail</th><th scope="col">Zakres deklarowany</th></tr></thead><tbody>
+                <?php foreach ($reviewable as $item): ?>
+                    <tr><td><a href="<?= h(CONVERSATIONS_ROUTE . '/' . $item['id']) ?>"><?= h($item['conversation_on']) ?> · #<?= h($item['id']) ?></a></td>
+                        <td><?= h($item['email']) ?></td><td><?= h($item['declared_scope']) ?></td></tr>
+                <?php endforeach ?>
+            </tbody></table>
+        </div>
     <?php endif ?>
 
 <?php elseif ($screen === 'import'): ?>

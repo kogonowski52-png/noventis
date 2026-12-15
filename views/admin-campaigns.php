@@ -4,19 +4,23 @@
     <nav class="admin-actions" aria-label="Kampanie i kolejka">
         <a href="/admin/kampanie">Lista kampanii</a>
         <a href="/admin/kampanie/nowa">Nowa kampania</a>
+        <?php if (offerCampaignsReady()): ?><a href="/admin/kampanie/jednorazowe">Nowa kampania jednorazowych ofert</a><?php endif ?>
         <a href="/admin/kampanie/zgody">Import zgód</a>
         <a href="/admin/kampanie/kolejka">Przetwarzanie kolejki</a>
     </nav>
     <?php if ($screen === 'list'):
         $page = max(1, min(100000, (int) correspondenceGet('strona')));
         $offset = ($page - 1) * 50;
-        $rows = query("SELECT id, name, subject, status, starts_at, next_at FROM email_campaigns ORDER BY id DESC LIMIT 51 OFFSET $offset")->fetchAll();
+        $offerColumns = offerCampaignsReady() ? ', o.weekday_mask' : '';
+        $offerJoin = offerCampaignsReady() ? ' LEFT JOIN conversation_campaigns o ON o.campaign_id = m.id' : '';
+        $rows = query("SELECT m.id, m.name, m.subject, m.status, m.starts_at $offerColumns FROM email_campaigns m $offerJoin ORDER BY m.id DESC LIMIT 51 OFFSET $offset")->fetchAll();
     ?>
         <?php if (!$rows): ?><p class="notice">Brak zapisanych kampanii.</p><?php else: ?>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Lista kampanii">
             <table><thead><tr><th scope="col">Kampania</th><th scope="col">Temat</th><th scope="col">Status</th><th scope="col">Start (PL)</th></tr></thead><tbody>
             <?php foreach (array_slice($rows, 0, 50) as $row): ?>
-                <tr><td><a href="/admin/kampanie/<?= h($row['id']) ?>"><?= h($row['name']) ?></a></td><td><?= h($row['subject']) ?></td>
+                <tr><td><a href="/admin/kampanie/<?= h($row['id']) ?>"><?= h($row['name']) ?></a>
+                        <?php if (isset($row['weekday_mask'])): ?><small>Jednorazowe oferty</small><?php endif ?></td><td><?= h($row['subject']) ?></td>
                     <td><?= h(CAMPAIGN_STATES[$row['status']]) ?></td><td><?= h(correspondenceLocal($row['starts_at'])) ?></td></tr>
             <?php endforeach ?>
             </tbody></table>
@@ -26,20 +30,30 @@
             <?php if (count($rows) > 50): ?><a href="?strona=<?= h($page + 1) ?>">Następna</a><?php endif ?>
         </nav>
         <?php endif ?>
-    <?php elseif ($screen === 'new'): ?>
+    <?php elseif (in_array($screen, ['new', 'offer-new'], true)): ?>
         <?php require ROOT . '/views/campaign-editor.php'; ?>
 
     <?php elseif ($screen === 'detail'):
         $state = $campaign['status'];
-        $totals = query('SELECT status, COUNT(*) AS quantity FROM campaign_deliveries WHERE campaign_id = ? GROUP BY status', [$id])->fetchAll(PDO::FETCH_KEY_PAIR);
-        $counts = $state === 'draft' ? campaignAudienceCounts($campaign['audience']) : ['matched' => $campaign['audience_count'], 'eligible' => array_sum($totals)];
+        $isOffer = isset($campaign['weekday_mask']);
+        $deliveryTable = campaignDeliveryTable($campaign);
+        $totals = query("SELECT status, COUNT(*) AS quantity FROM $deliveryTable WHERE campaign_id = ? GROUP BY status", [$id])->fetchAll(PDO::FETCH_KEY_PAIR);
+        if ($isOffer) {
+            $qualified = $state === 'draft'
+                ? count(array_filter(offerCampaignQualification($campaign), static fn(?string $problem): bool => $problem === null))
+                : (int) query("SELECT COUNT(*) FROM $deliveryTable WHERE campaign_id = ? AND qualified_at IS NOT NULL", [$id])->fetchColumn();
+            $counts = ['matched' => array_sum($totals), 'eligible' => $qualified];
+            $weekdays = array_filter(OFFER_CAMPAIGN_WEEKDAYS, static fn(int $day): bool => (bool) ($campaign['weekday_mask'] & (1 << ($day - 1))), ARRAY_FILTER_USE_KEY);
+        } else {
+            $counts = $state === 'draft' ? campaignAudienceCounts($campaign['audience']) : ['matched' => $campaign['audience_count'], 'eligible' => array_sum($totals)];
+        }
         $tests = query('SELECT status, last_error, tested_at FROM campaign_tests WHERE campaign_id = ? ORDER BY id DESC LIMIT 20', [$id])->fetchAll();
         $page = max(1, min(100000, (int) correspondenceGet('strona')));
         $offset = ($page - 1) * 50;
         $filter = correspondenceGet('stan');
         $filtered = isset(CAMPAIGN_DELIVERY_STATES[$filter]);
         $deliveries = query(
-            'SELECT * FROM campaign_deliveries WHERE campaign_id = ?' . ($filtered ? ' AND status = ?' : '') . " ORDER BY id LIMIT 51 OFFSET $offset",
+            "SELECT * FROM $deliveryTable WHERE campaign_id = ?" . ($filtered ? ' AND status = ?' : '') . " ORDER BY id LIMIT 51 OFFSET $offset",
             $filtered ? [$id, $filter] : [$id]
         )->fetchAll();
     ?>
@@ -47,7 +61,13 @@
             <h2>Stan kampanii</h2>
             <p><strong><?= h(CAMPAIGN_STATES[$state]) ?></strong> · Start <?= h(correspondenceLocal($campaign['starts_at'])) ?> ·
                 Okno <?= h($campaign['window_start']) ?>–<?= h($campaign['window_end']) ?> (PL) · Co <?= h($campaign['interval_minutes']) ?> min.</p>
-            <p>Adresy zgodne z filtrami: <?= h($counts['matched']) ?>. <?= $state === 'draft' ? 'Uprawnione przy aktualnej kontroli:' : 'Zakwalifikowane przy zatwierdzeniu:' ?> <?= h($counts['eligible']) ?>.</p>
+            <?php if ($isOffer): ?>
+                <p>Jednorazowe oferty · Dni wysyłki <?= h(implode(', ', $weekdays)) ?>.</p>
+                <p><strong>Potwierdzony zakres oferty</strong> <?= h($campaign['offer_scope']) ?></p>
+                <p>Wybrane wpisy <?= h($counts['matched']) ?>. <?= $state === 'draft' ? 'Uprawnione przy aktualnej kontroli' : 'Zakwalifikowane przy zatwierdzeniu' ?> <?= h($counts['eligible']) ?>.</p>
+            <?php else: ?>
+                <p>Adresy zgodne z filtrami: <?= h($counts['matched']) ?>. <?= $state === 'draft' ? 'Uprawnione przy aktualnej kontroli:' : 'Zakwalifikowane przy zatwierdzeniu:' ?> <?= h($counts['eligible']) ?>.</p>
+            <?php endif ?>
             <?php if ($campaign['pause_reason']): ?><p class="notice error"><?= h($campaign['pause_reason']) ?></p><?php endif ?>
             <?php if (in_array($state, ['approved', 'running', 'paused'], true) && correspondenceControl()['paused']): ?>
                 <p class="notice">Globalna wysyłka handlowa jest wstrzymana. <a href="/admin/korespondencja">Sprawdź sterowanie i limity kolejki</a>.</p>
@@ -57,7 +77,8 @@
                 <form method="post">
                     <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
                     <input type="hidden" name="revision" value="<?= h($campaign['revision']) ?>">
-                    <label class="choice"><input type="checkbox" name="reviewed" value="yes" required> Sprawdzono zapisany podgląd i filtry odbiorców.</label>
+                    <label class="choice"><input type="checkbox" name="reviewed" value="yes" required> Sprawdzono zapisany podgląd i wybór odbiorców.</label>
+                    <?php if ($isOffer): ?><label class="choice"><input type="checkbox" name="scope_checked" value="yes" required> Treść jednorazowej oferty mieści się w udokumentowanym wspólnym zakresie.</label><?php endif ?>
                     <button class="button button-lime" name="action" value="approve">Zatwierdź całą kampanię</button>
                 </form>
             <?php elseif (in_array($state, ['approved', 'running', 'paused'], true)): ?>
@@ -104,7 +125,15 @@
             <section class="admin-panel">
                 <h2>Statystyki i historia SMTP</h2>
                 <dl class="lead-data">
-                    <?php foreach (CAMPAIGN_DELIVERY_STATES as $key => $label): ?><dt><?= h($label) ?></dt><dd><?= h($totals[$key] ?? 0) ?></dd><?php endforeach ?>
+                    <?php if ($isOffer): ?>
+                        <dt>Zakwalifikowane</dt><dd><?= h($counts['eligible']) ?></dd>
+                        <dt>Oczekujące</dt><dd><?= h(($totals['pending'] ?? 0) + ($totals['sending'] ?? 0)) ?></dd>
+                        <dt>Przyjęte przez SMTP</dt><dd><?= h($totals['accepted'] ?? 0) ?></dd>
+                        <dt>Pominięte</dt><dd><?= h(($totals['blocked'] ?? 0) + ($totals['cancelled'] ?? 0)) ?></dd>
+                        <dt>Błędy</dt><dd><?= h(($totals['failed'] ?? 0) + ($totals['unknown'] ?? 0)) ?></dd>
+                    <?php else: ?>
+                        <?php foreach (CAMPAIGN_DELIVERY_STATES as $key => $label): ?><dt><?= h($label) ?></dt><dd><?= h($totals[$key] ?? 0) ?></dd><?php endforeach ?>
+                    <?php endif ?>
                 </dl>
                 <p>Przyjęcie przez serwer SMTP nie potwierdza dostarczenia do skrzynki.</p>
                 <form method="get" class="admin-actions">
@@ -121,7 +150,8 @@
                         <table><thead><tr><th scope="col">Odbiorca</th><th scope="col">Status</th><th scope="col">Próba (PL)</th><th scope="col">Szczegóły</th></tr></thead><tbody>
                             <?php foreach (array_slice($deliveries, 0, 50) as $delivery): ?>
                                 <tr><td><a href="/admin/odbiorcy/<?= h($delivery['prospect_id']) ?>"><?= h($delivery['recipient_name']) ?></a>
-                                    <small><?= h($delivery['recipient_email']) ?></small></td>
+                                    <small><?= h($delivery['recipient_email']) ?></small>
+                                    <?php if ($isOffer): ?><small><a href="<?= h(CONVERSATIONS_ROUTE . '/' . $delivery['conversation_id']) ?>">Rozmowa #<?= h($delivery['conversation_id']) ?></a></small><?php endif ?></td>
                                     <td><?= h(CAMPAIGN_DELIVERY_STATES[$delivery['status']]) ?></td>
                                     <td><?= h(correspondenceLocal($delivery['attempted_at']) ?: '—') ?></td>
                                     <td><?= h($delivery['last_error'] ?? '') ?></td></tr>
