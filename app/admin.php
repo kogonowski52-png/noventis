@@ -152,6 +152,10 @@ function handleAdminAction(string $path, int $adminId): never
             adminMessage($result, $fallback);
         }
         if ($path === '/admin/seo') {
+            if (post('action') === 'indexing') {
+                saveSiteIndexing($adminId);
+                adminMessage('Zapisano ustawienie indeksowania witryny.', $path);
+            }
             saveRedirect($adminId);
             adminMessage('Zapisano przekierowania.', $path);
         }
@@ -164,6 +168,24 @@ function handleAdminAction(string $path, int $adminId): never
     }
     http_response_code(405);
     exit('Metoda niedozwolona.');
+}
+
+function saveSiteIndexing(int $adminId): void
+{
+    $value = post('site_indexing');
+    if (config('APP_ENV') !== 'production' || !in_array($value, ['enabled', 'disabled'], true)) {
+        throw new DomainException('Ustawienie indeksowania można zmienić tylko na produkcji. Wybierz poprawny stan.');
+    }
+    db()->beginTransaction();
+    try {
+        query('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+            ['site_indexing', $value]);
+        audit($adminId, 'Zmiana indeksowania witryny: ' . ($value === 'enabled' ? 'włączone' : 'wyłączone'));
+        db()->commit();
+    } catch (Throwable $error) {
+        db()->rollBack();
+        throw $error;
+    }
 }
 
 function editLead(int $lead, int $adminId): void

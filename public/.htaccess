@@ -1,6 +1,7 @@
 Options -Indexes
 DirectoryIndex index.php
 RewriteEngine On
+RewriteRule ^(?:robots\.txt|sitemap\.xml)$ index.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]
 <FilesMatch "^\.">

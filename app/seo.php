@@ -30,12 +30,33 @@ function metadata(string $path, array $item): array
     return [
         'title' => ($item['seo_title'] ?? '') ?: $item['title'] . ' | NOVENTIS PSA',
         'description' => ($item['seo_description'] ?? '') ?: $item['intro'],
-        'canonical' => $canonical !== '' ? (str_starts_with($canonical, '/') ? appUrl($canonical) : $canonical) : appUrl($path),
+        'canonical' => canonicalUrl($path, $canonical),
         'index' => !($item['noindex'] ?? false),
         'og_title' => ($item['og_title'] ?? '') ?: (($item['seo_title'] ?? '') ?: $item['title'] . ' | NOVENTIS PSA'),
         'og_description' => ($item['og_description'] ?? '') ?: (($item['seo_description'] ?? '') ?: $item['intro']),
         'image' => appUrl(imageUrl(($item['og_image'] ?? '') ?: ($item['image'] ?? null))),
     ];
+}
+
+function canonicalUrl(string $path, string $override): string
+{
+    if ($override === '' || !validCanonical($override)) {
+        return appUrl($path);
+    }
+    if (str_starts_with($override, '/')) {
+        return appUrl($override);
+    }
+    $parts = parse_url($override);
+    $host = strtolower($parts['host'] ?? '');
+    $target = rtrim($parts['path'] ?? '', '/') ?: '/';
+    if (appUrl('/') === 'https://noventis24.pl/'
+        && in_array($host, ['noventis24.pl', 'www.noventis24.pl'], true)
+        && !isset($parts['query'])
+        && (!isset($parts['port']) || $parts['port'] === ($parts['scheme'] === 'https' ? 443 : 80))
+        && internalSeoPath($target)) {
+        return appUrl($target);
+    }
+    return $override;
 }
 
 function publicRoutes(): array
@@ -49,19 +70,28 @@ function publicRoutes(): array
     return $routes;
 }
 
+function sitemapEntries(array $routes, array $redirects): array
+{
+    $entries = [];
+    foreach ($routes as $path => $item) {
+        $meta = metadata($path, $item);
+        if ($meta['index'] && $meta['canonical'] === appUrl($path) && !isset($redirects[$path])) {
+            $entries[$path] = ['url' => $meta['canonical'], 'updated' => $item['_updated'] ?? ''];
+        }
+    }
+    return $entries;
+}
+
 function sitemap(): void
 {
+    $entries = indexingEnabled() ? sitemapEntries(publicRoutes(), redirects()) : [];
     header('Content-Type: application/xml; charset=utf-8');
     header('Cache-Control: no-cache');
     echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-    foreach (indexingEnabled() ? publicRoutes() : [] as $path => $item) {
-        $meta = metadata($path, $item);
-        if (!$meta['index'] || $meta['canonical'] !== appUrl($path)) {
-            continue;
-        }
-        echo '<url><loc>' . h($meta['canonical']) . '</loc>';
-        if (!empty($item['_updated'])) {
-            echo '<lastmod>' . h($item['_updated']) . '</lastmod>';
+    foreach ($entries as $entry) {
+        echo '<url><loc>' . htmlspecialchars($entry['url'], ENT_QUOTES | ENT_XML1, 'UTF-8') . '</loc>';
+        if ($entry['updated'] !== '') {
+            echo '<lastmod>' . h($entry['updated']) . '</lastmod>';
         }
         echo '</url>';
     }
@@ -115,6 +145,7 @@ function seoReport(): array
 {
     $routes = publicRoutes();
     $rules = redirects();
+    $sitemap = indexingEnabled() ? sitemapEntries($routes, $rules) : [];
     $problems = [];
     $titles = $descriptions = [];
     $external = 0;
@@ -142,7 +173,7 @@ function seoReport(): array
             'custom' => [!empty($item['seo_title']), !empty($item['seo_description'])],
             'missing' => array_keys(array_filter($checks, static fn(bool $exists): bool => !$exists)),
             'index' => $meta['index'],
-            'inSitemap' => $meta['index'] && $meta['canonical'] === appUrl($path),
+            'inSitemap' => isset($sitemap[$path]),
         ];
         if ($meta['index']) {
             foreach (['title' => 'tytuł', 'description' => 'opis'] as $field => $label) {
@@ -156,8 +187,11 @@ function seoReport(): array
             $titles[$meta['title']][] = $path;
             $descriptions[$meta['description']][] = $path;
         }
-        if ($meta['canonical'] !== appUrl($path) && ($target = $internal($meta['canonical'])) !== null) {
-            if (!isset($routes[$target])) {
+        if ($meta['canonical'] !== appUrl($path)) {
+            $target = $internal($meta['canonical']);
+            if ($target === null) {
+                $problems[] = [$path, 'Canonical poza adresem witryny', $meta['canonical']];
+            } elseif (!isset($routes[$target]) || isset($rules[$target])) {
                 $problems[] = [$path, 'Canonical nie wskazuje na stronę 200', $target];
             } elseif (!metadata($target, $routes[$target])['index'] || metadata($target, $routes[$target])['canonical'] !== appUrl($target)) {
                 $problems[] = [$path, 'Canonical wskazuje na noindex lub kolejny canonical', $target];
@@ -197,7 +231,8 @@ function seoReport(): array
             $problems[] = [$source, isset($rules[$destination]) ? 'Łańcuch przekierowań' : 'Cel 301 jest nieosiągalny', $destination];
         }
     }
-    return ['pages' => count($routes), 'redirects' => count($rules), 'external' => $external, 'problems' => $problems, 'completeness' => $completeness];
+    return ['pages' => count($routes), 'sitemap' => count($sitemap), 'redirects' => count($rules),
+        'external' => $external, 'problems' => $problems, 'completeness' => $completeness];
 }
 
 function validPageFragment(string $path, string $fragment): bool

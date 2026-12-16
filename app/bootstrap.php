@@ -79,7 +79,8 @@ function validCsrf(): bool
 
 function indexingEnabled(): bool
 {
-    return config('APP_ENV') === 'production' && config('APP_INDEXING') === 'enabled';
+    return config('APP_ENV') === 'production'
+        && (settings()['site_indexing'] ?? config('APP_INDEXING')) === 'enabled';
 }
 
 function securityHeaders(): void

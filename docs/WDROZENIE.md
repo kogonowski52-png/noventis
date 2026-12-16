@@ -39,12 +39,12 @@ Wybierz STARTTLS (`tls`, zwykle 587) lub SMTPS (`smtps`, zwykle 465) zgodnie z d
 ## Checklista włączenia indeksowania
 
 - [ ] Staging ma ograniczony dostęp, `APP_ENV=staging` i `APP_INDEXING=disabled`. Strona zwraca `X-Robots-Tag: noindex, nofollow`, `robots.txt` zawiera `Disallow: /`, a sitemap nie zawiera adresów.
-- [ ] Produkcyjny `APP_URL` jest docelowym adresem HTTPS. Przekierowania starej domeny i znanych ścieżek prowadzą bezpośrednio do poprawnych adresów 200.
+- [ ] Produkcyjny `APP_URL=https://noventis24.pl`. Przekierowania hostingu z HTTP i wariantu `www` oraz przekierowania znanych ścieżek prowadzą bezpośrednio do poprawnych adresów 200.
 - [ ] Formularz, sesja administratora, załączniki, kolejka SMTP, kopie zapasowe i polityka prywatności są sprawdzone na docelowym hostingu.
 - [ ] Treści lokalne, dane kontaktowe i rejestrowe oraz zakres usług zostały zatwierdzone do publikacji. Katalog realizacji zawiera tylko materiały zaakceptowane do publicznego pokazania.
 - [ ] Panel **Raport SEO** pokazuje kompletność treści, oczekiwane noindex oraz właściwe cele canonical. Przejrzyj błędy i ostrzeżenia, w tym zerwane odnośniki.
 - [ ] Jeśli będzie używane GA4, ustaw identyfikator strumienia, potwierdź zgodę i wycofanie zgody oraz zdarzenia formularza, telefonu i poczty w DebugView.
-- [ ] Ustaw `APP_ENV=production` i `APP_INDEXING=enabled`. Sprawdź nagłówki strony głównej i podstrony noindex, zawartość `robots.txt` oraz mapę witryny. Canonical i mapa mają wskazywać produkcyjny host HTTPS.
+- [ ] Ustaw `APP_ENV=production`. W panelu **Raport SEO → Indeksowanie witryny** wybierz **Włączone** i zapisz. Sprawdź nagłówki strony głównej i podstrony noindex, zawartość `robots.txt` oraz liczbę adresów w mapie. Canonical i mapa mają wskazywać produkcyjny host HTTPS. Jeśli hosting udostępnia statyczne `robots.txt` lub `sitemap.xml` z pominięciem PHP, skonfiguruj przekazywanie tych żądań do aplikacji i odśwież pamięć podręczną hostingu.
 - [ ] Zweryfikuj domenę w Google Search Console przez DNS lub prefiks URL przez metatag. Wyślij `sitemap.xml`, sprawdź na żywo najważniejsze adresy i opcjonalnie poproś o ich zindeksowanie. Monitoruj raport indeksowania. Mapę i zwykłe strony usługowe obsługuje Search Console bez Google Indexing API.
 
-Aby wstrzymać indeksowanie przed publikacją, ustaw `APP_INDEXING=disabled`. Jeśli publiczne adresy zostały już wcześniej zindeksowane, usuń je z wyników przez odpowiednio dostępny noindex, 410 lub narzędzie usuwania w Search Console. Sama blokada w `robots.txt` nie usuwa już zindeksowanego adresu.
+Zapisany stan globalnego indeksowania jest przechowywany w tabeli `settings`. Produkcja używa `APP_INDEXING` jako wartości początkowej do pierwszego zapisu w panelu. Aby wstrzymać indeksowanie, wybierz **Wyłączone**. Środowiska inne niż produkcja zawsze blokują indeksowanie. Aby usunąć pojedynczy adres z wyników, udostępnij robotom jego dyrektywę noindex lub odpowiedź 410, ewentualnie użyj narzędzia usuwania w Search Console. Sama blokada w `robots.txt` nie usuwa już zindeksowanego adresu.

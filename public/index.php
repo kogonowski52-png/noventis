@@ -26,12 +26,13 @@ try {
     } elseif (preg_match('~^/media/([a-f0-9]{32})$~D', $path, $match) && $method !== 'POST') {
         sendFile($match[1], false);
     } elseif ($path === '/zapytanie' && $method === 'POST') {
+        header('X-Robots-Tag: noindex, nofollow');
         submitInquiry();
     } elseif ($method === 'POST') {
         header('Allow: GET, HEAD');
         http_response_code(405);
     } else {
-        $target = redirectTarget($path);
+        $target = in_array($path, ['/robots.txt', '/sitemap.xml'], true) ? null : redirectTarget($path);
         if ($target === null && $requestedPath !== $path && $path !== '/' && isset(publicRoutes()[$path])) {
             $target = $path;
         }
@@ -45,6 +46,7 @@ try {
     }
 } catch (Throwable $error) {
     error_log($error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
+    header('X-Robots-Tag: noindex, nofollow');
     http_response_code(500);
     echo '<!doctype html><html lang="pl"><meta charset="utf-8"><title>Błąd serwera</title><h1>Wystąpił błąd serwera</h1><p>Spróbuj ponownie za chwilę.</p><a href="/">Strona główna</a>';
 }

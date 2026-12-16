@@ -14,10 +14,14 @@ async function sitemap(api) {
   assert.equal(response.status(), 200);
   assert.match(response.headers()["content-type"], /application\/xml/);
   const xml = await response.text();
-  return new Map(
-    [...xml.matchAll(/<url><loc>(.*?)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?<\/url>/g)]
-      .map(([, url, modified]) => [new URL(url).pathname, modified]),
-  );
+  const entries = [...xml.matchAll(/<url><loc>(.*?)<\/loc>(?:<lastmod>(.*?)<\/lastmod>)?<\/url>/g)]
+    .map(([, url, modified]) => {
+      assert.equal(new URL(url).origin, new URL(base).origin, url);
+      return [new URL(url).pathname, modified];
+    });
+  const urls = new Map(entries);
+  assert.equal(urls.size, entries.length);
+  return urls;
 }
 
 async function crawl(browser) {
@@ -27,7 +31,10 @@ async function crawl(browser) {
     const urls = await sitemap(context.request);
     const robots = await context.request.get(base + "/robots.txt");
     assert.equal(robots.status(), 200);
-    assert.ok((await robots.text()).includes("Sitemap: " + base + "/sitemap.xml"));
+    const policy = await robots.text();
+    assert.ok(policy.includes("Sitemap: " + base + "/sitemap.xml"));
+    assert.match(policy, /^Disallow: \/admin$/m);
+    assert.doesNotMatch(policy, /^Disallow: \/$/m);
     assert.ok(urls.size >= 35);
     const seenTitles = new Set();
     const seenDescriptions = new Set();
@@ -35,6 +42,7 @@ async function crawl(browser) {
     for (const [path, modified] of urls) {
       const response = await page.goto(base + path, { waitUntil: "domcontentloaded" });
       assert.equal(response.status(), 200, path);
+      assert.equal(response.headers()["x-robots-tag"], undefined, path);
       assert.equal(await page.locator("main h1").count(), 1, path);
       assert.ok((await page.locator("main").textContent()).trim().length > 65, path);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), base + path);
@@ -100,6 +108,29 @@ async function workflow(browser) {
   await page.getByLabel("Hasło").fill(process.env.TEST_ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Zaloguj się" }).click();
   await page.getByRole("heading", { name: "Pulpit", exact: true }).waitFor();
+  await page.goto(base + "/admin/seo");
+  const indexing = page.getByLabel("Globalne indeksowanie");
+  const count = page.locator("[data-sitemap-count]");
+  const enabledUrls = (await sitemap(page.request)).size;
+  assert.equal(Number(await count.textContent()), enabledUrls);
+  await indexing.selectOption("disabled");
+  await pressAction("Zapisz indeksowanie", "Zapisano ustawienie indeksowania witryny.");
+  try {
+    assert.equal(Number(await count.textContent()), 0);
+    assert.equal((await sitemap(page.request)).size, 0);
+    const robots = await status(page, "/robots.txt", 200);
+    assert.match(await robots.text(), /^Disallow: \/$/m);
+    const home = await status(page, "/", 200);
+    assert.equal(home.headers()["x-robots-tag"], "noindex, nofollow");
+    assert.match(await home.text(), /name="robots" content="noindex,nofollow"/);
+  } finally {
+    await indexing.selectOption("enabled");
+    await pressAction("Zapisz indeksowanie", "Zapisano ustawienie indeksowania witryny.");
+  }
+  assert.equal(Number(await count.textContent()), enabledUrls);
+  assert.equal((await sitemap(page.request)).size, enabledUrls);
+  assert.equal((await status(page, "/", 200)).headers()["x-robots-tag"], undefined);
+  assert.equal((await status(page, "/admin/seo", 200)).headers()["x-robots-tag"], "noindex, nofollow");
   await page.goto(base + "/admin/tresci?rodzaj=aktualnosci");
   await page.getByLabel("Adres wpisu").fill(testSlug);
   await page.getByLabel("Tytuł", { exact: true }).fill("Poradnik kontrolny");

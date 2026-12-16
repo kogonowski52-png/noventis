@@ -4,7 +4,7 @@ Polskojęzyczny serwis usługowy, formularz wyceny i panel administracyjny. Stro
 
 ## Wdrożenie na hostingu
 
-Rozszerzoną [instrukcję instalatora i checklistę uruchomienia indeksowania](docs/WDROZENIE.md) znajdziesz w dokumentacji wdrożeniowej. Domyślne `APP_INDEXING=disabled` blokuje indeksowanie do czasu zakończenia checklisty.
+Rozszerzoną [instrukcję instalatora i checklistę uruchomienia indeksowania](docs/WDROZENIE.md) znajdziesz w dokumentacji wdrożeniowej. Domyślne `APP_INDEXING=disabled` blokuje indeksowanie do czasu zapisania ustawienia w panelu **Raport SEO**.
 
 1. Wybierz PHP 8.3 lub nowsze oraz MySQL 8 lub MariaDB 10.11 lub nowszą. Potrzebne rozszerzenia PHP to `pdo_mysql`, `fileinfo`, `mbstring`, `openssl` i `gd` z obsługą JPG, PNG i WebP. Włącz HTTPS dla domeny.
 2. Ustaw katalog `public/` jako jedyny katalog publiczny domeny. Na Apache włącz `mod_rewrite` i obsługę reguł z `public/.htaccess`. Jeśli hosting wymusza nazwę `public_html`, poproś operatora o przypisanie domeny do `public/` lub odtwórz strukturę tak, by wyłącznie jej zawartość znajdowała się w katalogu domeny. Sprawdź reguły przekierowań u operatora, jeśli serwer ignoruje `.htaccess`.
@@ -81,7 +81,7 @@ W panelu **Treści i SEO** wybierz dział i wpis. Wpisz tytuł, wprowadzenie i t
 
 1. Wdróż serwis na docelowej domenie HTTPS. W `.env` ustaw `APP_URL` z docelowym protokołem i nazwą hosta, np. `https://www.twoja-domena.pl`. Sprawdź z publicznego połączenia, czy strona główna oraz najważniejsze usługi zwracają 200 i wskazują właściwe adresy canonical.
 2. Dodaj usługę domenową w Search Console i zweryfikuj ją rekordem DNS TXT podanym przez Google. Jeśli używasz usługi **Prefiks adresu URL**, wpisz dokładny adres z `APP_URL`. Token z metatagu HTML możesz zapisać w panelu **Ustawienia** albo w `GOOGLE_SITE_VERIFICATION`. Zmienna środowiskowa ma pierwszeństwo.
-3. Po przejściu [checklisty wdrożenia](docs/WDROZENIE.md) ustaw `APP_INDEXING=enabled`. Otwórz publiczne `/robots.txt` i `/sitemap.xml`. W mapie powinny znajdować się docelowe adresy HTTPS stron 200, które dopuszczają indeksowanie i wskazują siebie jako canonical. W Search Console przejdź do **Mapy witryn** i prześlij `sitemap.xml`.
+3. Po przejściu [checklisty wdrożenia](docs/WDROZENIE.md) włącz globalne indeksowanie w panelu **Raport SEO**. Sprawdź licznik mapy i otwórz publiczne `/robots.txt` oraz `/sitemap.xml`. W mapie powinny znajdować się docelowe adresy HTTPS stron 200, które dopuszczają indeksowanie i wskazują siebie jako canonical. W Search Console przejdź do **Mapy witryn** i prześlij `sitemap.xml`.
 4. W **Sprawdzaniu adresu URL** skontroluj stronę główną i najważniejsze usługi. Jeśli test adresu na żywo przejdzie pomyślnie, zażądaj zindeksowania wybranych adresów. Pozostałe strony Google może odkryć z mapy i linków wewnętrznych.
 5. Monitoruj raport **Indeksowanie stron** i sprawdzaj przyczyny wykluczeń. Po zmianie adresu skontroluj w panelu przekierowanie 301 i usuń odnośniki do starego adresu z publikowanych treści. Zwykłe strony usługowe korzystają z mapy i Search Console. Google Indexing API jest przeznaczone dla innych typów treści.
 
